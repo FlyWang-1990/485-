@@ -1,0 +1,452 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'file:///C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1123-915-0_26.1123.915.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/playwright/index.mjs';
+
+test('index.html can render when opened directly from the file system', async () => {
+  const browser = await chromium.launch({
+    executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    headless: true,
+  });
+
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('linkbus-test-reset')) {
+        localStorage.clear();
+        sessionStorage.setItem('linkbus-test-reset', '1');
+      }
+    });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.waitForTimeout(500);
+
+    assert.equal(await page.locator('#metrics > div').count(), 4);
+    assert.equal(await page.locator('#deviceIdentity').count(), 1);
+    assert.equal(await page.locator('#deviceIdentity').isHidden(), true);
+    assert.deepEqual(await page.locator('#deviceIdentityItems dt').allInnerTexts(), [
+      '协议版本', '设备类型', '厂商', '厂商代码', '型号', '硬件型号', '客户型号', '硬件版本', '软件版本', '设备序列号',
+    ]);
+    assert.equal(await page.locator('#frameList .frame').count(), 0);
+    assert.match(await page.locator('#frameList').innerText(), /设备未连接，请连接设备/);
+    assert.doesNotMatch(await page.locator('#frameList').innerText(), /演示帧/);
+    assert.match(await page.locator('#metrics em').first().innerText(), /非实测/);
+    assert.equal(await page.locator('#pollMode option[value="active"]').evaluate(option => option.disabled), true);
+    await page.getByRole('button', { name: '视图', exact: true }).click();
+    assert.equal(await page.locator('[data-menu-panel="view"]').isVisible(), true);
+    await page.getByRole('menuitem', { name: '协议库' }).click();
+    assert.equal(await page.locator('#protocolLibrary').isVisible(), true);
+
+    await page.getByRole('button', { name: '连接', exact: true }).click();
+    await page.getByRole('menuitem', { name: '断开设备' }).click();
+    assert.match(await page.locator('#sessionState').innerText(), /未连接/);
+
+    await page.getByRole('button', { name: '工具', exact: true }).click();
+    await page.getByRole('menuitem', { name: '清空报文' }).click();
+    assert.equal(await page.locator('#frameList .frame').count(), 0);
+    assert.deepEqual(errors, []);
+    await page.evaluate(() => {
+      const protocol = document.querySelector('#protocol');
+      protocol.value = 'tb';
+      protocol.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    assert.equal(await page.locator('#frameList .frame').count(), 0);
+    assert.deepEqual(errors, []);
+    await page.evaluate(() => {
+      const protocol = document.querySelector('#protocol');
+      protocol.value = 'xa';
+      protocol.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    await page.getByRole('button', { name: '工具', exact: true }).click();
+    await page.getByRole('menuitem', { name: '插入 / 导入报文并解析' }).click();
+    await page.locator('#importHexInput').fill('TX: 11 03 00 6B 00 01 F7 46\nRX: 11 03 02 00 0A F9 80');
+    await page.locator('#parseImportedButton').click();
+    assert.equal(await page.locator('#frameList .frame').count(), 1);
+    assert.match(await page.locator('#frameList').innerText(), /文件导入报文/);
+    assert.match(await page.locator('#parseRows').innerText(), /0x006B/);
+    assert.match(await page.locator('#parseRows').innerText(), /0x000A/);
+    await page.locator('#dialogClose').click();
+
+    await page.getByRole('button', { name: '视图', exact: true }).click();
+    await page.getByRole('menuitem', { name: '实时检测' }).click();
+    assert.equal(await page.locator('#liveView').isVisible(), true);
+    await page.getByRole('button', { name: '帮助', exact: true }).click();
+    assert.equal(await page.locator('[data-menu-panel="help"]').isVisible(), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[data-menu-panel="help"]').isVisible(), false);
+
+    await page.getByRole('button', { name: '协议库' }).click();
+    assert.equal(await page.locator('#protocolLibrary').isVisible(), true);
+    assert.equal(await page.locator('#libraryProtocol').inputValue(), 'xa');
+    assert.equal(await page.locator('#libraryRows tr').count(), 89);
+    assert.equal((await page.locator('#libraryRows').innerText()).includes('V1.0.9'), false);
+    assert.equal(await page.locator('#libraryProfile option').count() >= 3, true);
+    assert.equal(await page.locator('#libraryProtocol option').count(), 4);
+
+    await page.locator('#libraryProtocol').selectOption('tb');
+    assert.equal(await page.locator('#libraryRows tr').count(), 81);
+    assert.equal((await page.locator('#libraryRows').innerText()).includes('V1.0.9'), true);
+    assert.equal(await page.locator('#protocol').inputValue(), 'tb');
+    await page.reload();
+    assert.equal(await page.locator('#protocol').inputValue(), 'tb');
+    await page.getByRole('button', { name: '协议库' }).click();
+    assert.equal(await page.locator('#libraryProtocol').inputValue(), 'tb');
+    assert.equal(await page.locator('#libraryRows tr').count(), 81);
+
+    await page.locator('#librarySearch').fill('A101');
+    assert.equal(await page.locator('#libraryRows tr').count(), 2);
+    assert.match(await page.locator('#libraryRows').innerText(), /TB-09[\s\S]*A101[\s\S]*TB-110|TB-110[\s\S]*A101[\s\S]*TB-09/);
+
+    await page.locator('#librarySearch').fill('');
+    await page.locator('#libraryProtocol').selectOption('aio');
+    assert.equal(await page.locator('#libraryRows tr').count() >= 1, true);
+    assert.match(await page.locator('#libraryRows').innerText(), /0100/);
+    await page.locator('#libraryProfile').selectOption('IG-H');
+    assert.match(await page.locator('#libraryRows tr').first().innerText(), /IG-H/);
+
+    await page.getByRole('button', { name: '研发调试' }).click();
+    assert.equal(await page.locator('#debugView').isVisible(), true);
+    assert.equal(await page.locator('#debugFrames .frame').count(), 0);
+    assert.equal(await page.locator('#debugRuntimeState').count(), 0);
+    assert.equal(await page.locator('#debugWriteButton').isDisabled(), true);
+    assert.equal(await page.getByRole('tab', { name: '参数修改' }).count(), 1);
+    assert.equal(await page.getByRole('tab', { name: '升级程序' }).count(), 1);
+    await page.locator('#debugProtocol').selectOption('xa');
+    await page.getByRole('tab', { name: '参数修改' }).click();
+    assert.equal(await page.locator('#parameterEditorPanel').isVisible(), true);
+    assert.equal(await page.locator('#parameterEditorRows .parameter-editor-row').count() > 0, true);
+    const voltageEditorRow = page.locator('#parameterEditorRows .parameter-editor-row').filter({ hasText: '实时电压' }).first();
+    assert.match(await voltageEditorRow.innerText(), /未读取/);
+    assert.match(await page.locator('#parameterEditorSummary').innerText(), /可修改|暂不可修改|无需修改/);
+    assert.equal(await page.locator('#parameterApplyButton').isDisabled(), true);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /真实通信|身份|验证|放行/);
+    await page.getByRole('tab', { name: '升级程序' }).click();
+    assert.equal(await page.locator('#firmwareUpgradePanel').isVisible(), true);
+    assert.equal(await page.locator('#firmwareStartButton').isDisabled(), true);
+    assert.equal(await page.evaluate(() => {
+      const checkbox = document.querySelector('#batchMode').getBoundingClientRect();
+      const number = document.querySelector('#batchTargetCount').getBoundingClientRect();
+      return checkbox.width <= 18 && checkbox.height <= 18 && number.width <= 90 && number.height <= 36;
+    }), true);
+    await page.locator('#firmwareFile').setInputFiles({
+      name: 'controller-v1.2.3.bin',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from([0x01, 0x02, 0x03, 0x04]),
+    });
+    await page.waitForFunction(() => document.querySelector('#firmwareFileSummary').textContent.includes('controller-v1.2.3.bin'));
+    assert.match(await page.locator('#firmwareFileSummary').innerText(), /controller-v1.2.3.bin/);
+    assert.match(await page.locator('#firmwareFileSummary').innerText(), /4 B/);
+    assert.match(await page.locator('#firmwareExecutionGate').innerText(), /真实通信|升级定义|身份/);
+    await page.locator('#debugProtocol').selectOption('om');
+    assert.equal(await page.locator('#protocol').inputValue(), 'om');
+    assert.equal(await page.locator('#debugFrames .frame').count(), 0);
+    assert.equal(await page.locator('#libraryProtocol').inputValue(), 'om');
+    assert.equal(await page.locator('#serviceProtocol').inputValue(), 'om');
+    assert.equal(await page.getByRole('tab', { name: '参数审计' }).count(), 0);
+    assert.equal(await page.getByRole('tab', { name: '升级审计' }).count(), 0);
+    await page.locator('#debugReadButton').click();
+    assert.doesNotMatch(await page.locator('#debugFrames').innerText(), /模拟|演示/);
+    await page.reload();
+    assert.equal(await page.locator('#protocol').inputValue(), 'om');
+    assert.equal(await page.locator('#libraryProtocol').inputValue(), 'om');
+
+    await page.getByRole('button', { name: '售后诊断' }).click();
+    assert.equal(await page.locator('#serviceView').isVisible(), true);
+    assert.doesNotMatch(await page.locator('#serviceView').innerText(), /模拟诊断/);
+    assert.match(await page.locator('#serviceSummary').innerText(), /协议库诊断视图/);
+    assert.doesNotMatch(await page.locator('#serviceSummary').innerText(), /未连接|请连接设备/);
+    assert.doesNotMatch(await page.locator('#serviceSummary').innerText(), /模拟诊断|演示数据|样例响应/);
+    assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /0x006B|演示响应/);
+    assert.equal(await page.locator('#serviceWriteButton').isDisabled(), true);
+    assert.equal(await page.locator('#serviceValues .service-identity').count(), 4);
+    assert.match(await page.locator('#serviceValues').innerText(), /协议版本/);
+    assert.match(await page.locator('#serviceValues').innerText(), /厂商/);
+    assert.match(await page.locator('#serviceValues').innerText(), /型号/);
+    assert.match(await page.locator('#serviceValues').innerText(), /软件版本/);
+    assert.equal(await page.getByRole('heading', { name: '故障状态' }).count(), 1);
+    assert.equal(await page.locator('#serviceFindings .fault-capsule').count() > 0, true);
+    assert.equal(await page.locator('#serviceFindings .fault-capsule').first().evaluate(element => element.getBoundingClientRect().width >= 180), true);
+    assert.equal((await page.locator('#serviceFindings').innerText()).includes('预留'), false);
+    assert.doesNotMatch(await page.locator('#serviceFindings').innerText(), /bit\s*\d+/i);
+    await page.locator('#serviceExportButton').click();
+    const diagnosisExport = await page.evaluate(async () => await globalThis.__lastDiagnosisExport?.text());
+    assert.match(diagnosisExport, /无真实设备采集数据/);
+    assert.doesNotMatch(diagnosisExport, /样例解析|演示响应|0x006B/);
+    await page.evaluate(() => {
+      const frame = { dir: 'RX', time: '12:00:00', hex: '5A 10 0A 20 01 00', source: 'device', rows: [{ register: '0x20', type: 'Uint8', value: '控制器故障', note: '故障码' }] };
+      globalThis.LinkbusRuntime.publish({ protocol: 'om', profile: document.querySelector('#debugProfile').value, connected: true, latestFrame: frame, frames: [frame] });
+    });
+    await page.locator('#serviceRefreshButton').click();
+    assert.equal(await page.locator('#serviceFindings .fault-capsule.active-fault').count() > 0, true);
+    assert.match(await page.locator('#serviceFindings .fault-capsule.active-fault').first().innerText(), /故障帧/);
+    assert.match(await page.locator('#serviceFindings .fault-capsule.active-fault code').first().innerText(), /5A 10 0A/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('live hardware screen keeps metrics and removes duplicate settings entry', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /id="settingsButton"/);
+  assert.match(html, /id="metrics" class="metrics"/);
+  assert.match(html, /id="scanPortsButton"[\s\S]*?刷新串口/);
+  assert.doesNotMatch(html, /id="parseBadge"|id="rawHex"|id="parseState"/);
+});
+test('live hardware toolbar requires an explicit profile and device role', () => {
+  return readFile(new URL('../index.html', import.meta.url), 'utf8').then(html => {
+    assert.match(html, /id="protocolProfile"/);
+    assert.match(html, /id="modbusSlave"/);
+    assert.match(html, /id="followLatestFrame"[^>]*checked/);
+    assert.match(html, /src="\.\/modbus-stream\.js"/);
+  });
+});
+
+test('stream parser follows latest frame without fabricating engineering metrics', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.selectOption('#protocol', 'tb');
+    await page.selectOption('#deviceConfig', '04');
+    const result = await page.evaluate(() => {
+      const stream = new globalThis.LinkbusModbusStream();
+      const frames = [...stream.push([0x11, 0x03, 0x02], 1000), ...stream.push([0x00, 0x0A, 0xF9, 0x80], 1010)];
+      return { profile: document.querySelector('#protocolProfile').value, parsed: globalThis.LinkbusFrameParser.parseLiveResponse('tb', 'TB-110', frames[0].bytes, null), order: [...document.querySelectorAll('.workspace > .panel')].map(panel => panel.classList.contains('frames') ? 'frames' : 'parser') };
+    });
+    assert.equal(result.profile, '');
+    assert.equal(result.parsed.checksum, 'valid');
+    assert.match(result.parsed.notice, /被动监听.*请求寄存器地址/);
+    assert.deepEqual(result.order, ['frames', 'parser']);
+  } finally { await browser.close(); }
+});
+
+test('runtime state carries real frames across live, debug, and service views', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    const result = await page.evaluate(() => {
+      const protocol = document.querySelector('#protocol');
+      protocol.value = 'tb';
+      protocol.dispatchEvent(new Event('change', { bubbles: true }));
+      const row = { register: '0xB207.hi', type: 'Uint8', value: '79%', field: 'BMS SOC', note: '真实响应', timestamp: 1 };
+      const frame = { dir: 'RX', time: '12:00:00', hex: '04 03 02 4F 4F 01 80', source: 'device', checksum: 'CRC 通过', protocol: 'tb', rows: [row] };
+      globalThis.LinkbusRuntime.publish({ protocol: 'tb', profile: 'TB-110', detectedProfile: 'TB-110', role: '04', connected: true, latestFrame: frame, frames: [frame], deviceState: { protocol: 'tb', detectedProfile: 'TB-110', values: { soc: row }, registers: { '0xB207.hi': row }, rows: [row], updatedAt: 1 } });
+      document.querySelector('[data-view="service"]').click();
+      return { protocol: document.querySelector('#protocol').value, service: document.querySelector('#serviceSummary').textContent, values: document.querySelector('#serviceValues').textContent };
+    });
+    assert.equal(result.protocol, 'tb');
+    assert.match(result.service, /真实设备响应/);
+    assert.doesNotMatch(result.service, /模拟诊断|演示数据/);
+    assert.match(result.values, /79%/);
+  } finally { await browser.close(); }
+});
+
+test('hardware capture always streams Modbus bytes even before a profile is selected', async () => {
+  const source = await readFile(new URL('../hardware-integration.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /protocolProfile'\)\.value\s*\?\s*stream\.push/);
+  assert.match(source, /LinkbusRuntime\.publish/);
+  assert.match(source, /result\.kind\s*===\s*['"]residual['"]/);
+});
+test('capture pause consumes serial cursor without recording RX or retaining partial frames', async () => {
+  const source = await readFile(new URL('../hardware-integration.js', import.meta.url), 'utf8');
+  assert.match(source, /if\s*\(paused\)[\s\S]{0,220}continue/);
+  assert.match(source, /stream\s*=\s*createProtocolStream/);
+  assert.match(source, /pauseCaptureButton/);
+});
+test('frame stream hides description column and renders direction groups', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../hardware-integration.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(html.match(/<div class="frame-head">[\s\S]*?<\/div>/)?.[0] || '', /说明/);
+  assert.match(source, /frame-group/);
+  assert.match(source, /parse-group/);
+});
+
+test('parser keeps multiple recent frame groups instead of replacing the previous result', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.selectOption('#protocol', 'tb');
+    await page.evaluate(() => document.querySelector('[data-command="import-frame"]').click());
+    await page.fill('#importHexInput', '04 03 02 00 00 74 44');
+    await page.click('#parseImportedButton');
+    await page.fill('#importHexInput', '04 03 02 44 00 47 44');
+    await page.click('#parseImportedButton');
+    assert.equal(await page.locator('#parseRows .parse-group').count(), 2);
+    assert.match(await page.locator('#parseRows').innerText(), /接收 RX/);
+    assert.deepEqual(await page.locator('.parse-head span').allTextContents(), ['字节指令', '数据类型', '单位', '字段/位段', '解析值', '功能/状态', '描述']);
+  } finally { await browser.close(); }
+});
+
+test('imported real TB request and response renders seven columns with expanded bit states', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.selectOption('#protocol', 'tb');
+    await page.evaluate(() => document.querySelector('[data-command="import-frame"]').click());
+    await page.fill('#importHexInput', 'TX: 04 03 A3 18 00 01 26 1C\nRX: 04 03 02 A3 00 0C B4');
+    await page.click('#parseImportedButton');
+    const parser = page.locator('#parseRows');
+    assert.match(await parser.innerText(), /Bit15/);
+    assert.match(await parser.innerText(), /电机模式/);
+    assert.match(await parser.innerText(), /开启/);
+    assert.equal(await parser.locator('.parse-row').first().locator(':scope > *').count(), 7);
+    assert.equal(await parser.locator('.tone-enabled').count() > 0, true);
+    assert.match(await parser.locator('.parse-raw-line').innerText(), /04 03 02 A3 00 0C B4/);
+  } finally { await browser.close(); }
+});
+
+test("AIO firmware upgrade target is explicit and other protocols keep the original workflow", async () => {
+ const browser = await chromium.launch({ executablePath: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true });
+ try {
+  const page = await browser.newPage();
+  await page.goto(pathToFileURL("D:/ChatGPT/485上位机/界面方案D/index.html").href);
+  await page.locator("[data-view=debug]").click();
+  await page.locator("#debugProtocol").selectOption("aio");
+  await page.getByRole("tab", { name: "升级程序" }).click();
+  assert.equal(await page.locator("#upgradeTarget").isVisible(), true);
+  assert.deepEqual(await page.locator("#upgradeTarget option").evaluateAll(options => options.map(option => option.value)), ["", "vehicle-control", "electronic-control"]);
+  assert.equal(await page.locator("#firmwareStartButton").isDisabled(), true);
+  assert.equal(await page.locator("#upgradeBaud").isVisible(), true);
+  assert.deepEqual(await page.locator("#upgradeBaud option").evaluateAll(options => options.map(option => option.value)), ["9600", "115200"]);
+  await page.locator("#upgradeTarget").selectOption("vehicle-control");
+  assert.equal(await page.locator("#upgradeBaud").inputValue(), "9600");
+  assert.match(await page.locator("#upgradeTargetNotice").innerText(), /9600/);
+  assert.match(await page.locator("#firmwareExecutionGate").innerText(), /\u4e13\u7528\u534f\u8bae\u5b9a\u4e49/);
+  await page.locator("#upgradeTarget").selectOption("vehicle-control");
+  await page.locator("#firmwareFile").setInputFiles({ name: "vehicle.bin", mimeType: "application/octet-stream", buffer: Buffer.from([1, 2]) });
+  await page.waitForFunction(() => document.querySelector("#firmwareFileSummary").textContent.includes("vehicle.bin"));
+  await page.locator("#upgradeTarget").selectOption("electronic-control");
+  assert.equal(await page.locator("#upgradeBaud").inputValue(), "115200");
+  assert.match(await page.locator("#upgradeTargetNotice").innerText(), /115200/);
+  assert.match(await page.locator("#firmwareFileSummary").innerText(), /\u5c1a\u672a\u9009\u62e9\u56fa\u4ef6/);
+  for (const protocol of ["xa", "tb", "om"]) {
+    await page.locator("#debugProtocol").selectOption(protocol);
+    assert.equal(await page.locator("#upgradeTarget").isVisible(), false);
+  }
+  await page.locator("#debugProtocol").selectOption("om");
+  assert.equal(await page.locator("#firmwareStartButton").isDisabled(), true);
+  assert.match(await page.locator("#firmwareExecutionGate").innerText(), /欧米升级暂不实施/);
+ } finally { await browser.close(); }
+});
+test('verified serial bridge can execute parameter write and firmware upgrade workflows', async () => {
+  const browser = await chromium.launch({
+    executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    headless: true,
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.addInitScript(() => {
+      globalThis.__bridgeCalls = [];
+      globalThis.__spoken = [];
+      globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(globalThis, 'speechSynthesis', { value: { cancel() {}, speak(utterance) { globalThis.__spoken.push(utterance.text); } } });
+      globalThis.__testHardware = {
+        getState: () => ({ connected: true, identityMatched: true, powerStable: true, upgradeAllowed: true, device: { manufacturer: 'TEST', manufacturerCode: '0x31', model: globalThis.__deviceNext ? 'CTRL-02' : 'CTRL-01', serialNumber: globalThis.__deviceNext ? 'SN-2' : 'SN-1', hardware: 'HW-A', firmware: '1.0.0', protocolVersion: 'P1.2', softwareVersion: '1.0.0' } }),
+        writeParameters: async request => {
+          globalThis.__bridgeCalls.push({ type: 'write', request });
+          return { verified: true, message: 'readback ok' };
+        },
+        upgradeFirmware: async request => {
+          globalThis.__bridgeCalls.push({ type: 'upgrade', protocol: request.protocol, profile: request.profile, file: request.file.name, deviceBefore: request.deviceBefore });
+          request.onProgress({ percent: 55, message: 'transfer' });
+          return { verified: true, message: 'version ok', deviceAfter: { manufacturer: 'TEST', manufacturerCode: '0x31', model: 'CTRL-01', hardware: 'HW-A', firmware: '1.2.3', protocolVersion: 'P1.2', softwareVersion: '1.2.3' } };
+        },
+      };
+      globalThis.confirm = () => true;
+    });
+    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.locator('[data-view="debug"]').click();
+    await page.locator('#debugProtocol').selectOption('xa');
+    await page.evaluate(() => {
+      const row = globalThis.LinkbusProtocolLibraryEntries.find(item => item.id === 'XL17');
+      Object.assign(row, { productionEnabled: 'true', hardware: '实机已验证', status: 'source-confirmed', difference: '已完成实机验证' });
+      const device = globalThis.__testHardware.getState().device;
+      globalThis.LinkbusRuntime.publish({ protocol: 'xa', profile: 'XL', detectedProfile: 'XL', connected: true, hostAvailable: true, hardware: globalThis.__testHardware, device, powerStable: true, upgradeAllowed: true });
+    });
+    await page.getByRole('tab', { name: '参数修改' }).click();
+    const parameterInput = page.locator('[data-parameter-id="XL17"]');
+    assert.equal(await parameterInput.isEnabled(), true);
+    assert.equal(await page.locator('[data-write-parameter="XL17"]').isEnabled(), false);
+    await parameterInput.fill('50');
+    assert.equal(await page.locator('[data-write-parameter="XL17"]').isEnabled(), true);
+    await page.locator('[data-write-parameter="XL17"]').click();
+    await page.waitForFunction(() => globalThis.__bridgeCalls.some(call => call.type === 'write'));
+    assert.match(await page.locator('[data-write-status="XL17"]').innerText(), /写入成功/);
+    await parameterInput.fill('55');
+    assert.equal(await page.locator('#parameterApplyButton').isEnabled(), true);
+    await page.locator('#parameterApplyButton').click();
+    await page.waitForFunction(() => globalThis.__bridgeCalls.filter(call => call.type === 'write').length >= 2);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /回读验证完成/);
+
+    await page.locator('#debugProtocol').selectOption('om');
+    await page.evaluate(() => {
+      const device = globalThis.__testHardware.getState().device;
+      globalThis.LinkbusRuntime.publish({ protocol: 'om', profile: 'OMI', detectedProfile: 'OMI', connected: true, hostAvailable: true, hardware: globalThis.__testHardware, device, powerStable: true, upgradeAllowed: true });
+    });
+    await page.getByRole('tab', { name: '升级程序' }).click();
+    assert.equal(await page.locator('#firmwarePreflightRows li').count() >= 6, true);
+    assert.equal(await page.locator('#batchMode').isChecked(), false);
+    await page.locator('#firmwareFile').setInputFiles({ name: 'verified.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([1, 2, 3]) });
+    await page.waitForFunction(() => document.querySelector('#firmwareFileSummary').textContent.includes('verified.bin'));
+    assert.equal(await page.locator('#firmwareStartButton').isDisabled(), true);
+    assert.match(await page.locator('#firmwareExecutionGate').innerText(), /欧米升级暂不实施/);
+    assert.equal(await page.evaluate(() => globalThis.__bridgeCalls.filter(call => call.type === 'upgrade').length), 0);
+    assert.match(await page.locator('#upgradeDeviceBefore').innerText(), /TEST/);
+    assert.match(await page.locator('#upgradeDeviceBefore').innerText(), /CTRL-01/);
+    assert.match(await page.locator('#upgradeDeviceAfter').innerText(), /未读取/);
+    assert.equal(await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('#firmwareDeviceComparison > section')].map(card => card.getBoundingClientRect());
+      return Math.abs(cards[0].width - cards[1].width) < 2;
+    }), true);
+    assert.equal(await page.locator('#batchQueue').innerText(), '尚未开始批量烧录。');
+    assert.deepEqual(await page.evaluate(() => globalThis.__spoken), []);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    assert.equal(await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('#firmwareDeviceComparison > section')].map(card => card.getBoundingClientRect());
+      return cards[0].bottom <= cards[1].top;
+    }), true);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('欧米升级保持阻断且不调用升级桥', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      globalThis.__omiUpgradeCalls = 0;
+      globalThis.LinkbusSerialBridge = {
+        getState: () => ({ connected: true, identityMatched: true, powerStable: true, upgradeAllowed: true, device: { manufacturer: 'TEST', model: 'OMI' } }),
+        upgradeFirmware: async () => { globalThis.__omiUpgradeCalls += 1; return { verified: true }; },
+      };
+      globalThis.confirm = () => true;
+    });
+    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.locator('[data-view="debug"]').click();
+    await page.locator('#debugProtocol').selectOption('om');
+    await page.getByRole('tab', { name: '升级程序' }).click();
+    await page.locator('#firmwareFile').setInputFiles({ name: 'omi.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([1, 2]) });
+    await page.waitForFunction(() => document.querySelector('#firmwareFileSummary').textContent.includes('omi.bin'));
+    assert.equal(await page.locator('#firmwareStartButton').isDisabled(), true);
+    assert.match(await page.locator('#firmwareExecutionGate').innerText(), /欧米升级暂不实施/);
+    assert.equal(await page.evaluate(() => globalThis.__omiUpgradeCalls), 0);
+  } finally { await browser.close(); }
+});
+
+test('桌面桥明确报告固件升级尚未放行', async () => {
+  const source = await readFile(new URL('../../src/desktop/Bridge/PageBridge.cs', import.meta.url), 'utf8');
+  assert.match(source, /\/api\/upgrade\/capabilities/);
+  assert.match(source, /\/api\/upgrade\/execute/);
+  assert.match(source, /UPGRADE_NOT_RELEASED/);
+  assert.match(source, /productionEnabled.*false/s);
+});

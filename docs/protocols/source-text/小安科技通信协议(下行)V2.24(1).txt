@@ -1,0 +1,620 @@
+
+===== PAGE 1 =====
+
+⼩安科技通信协议(下⾏) ⼩安科技 – jiangtao@xiaoantech.com – Version 2.24, 2025-05-11 ⽬录 1. 概述 2. 机制 3. 错误码 4. 消息结构 5. 命令字 5.1. 获取设备状态信息(cmd:0) 5.2. 获取当前位置(cmd:1) 5.3. 设置⾃动落锁(cmd:2) 5.4. 设置防盗开关(cmd:4) 5.5. 查询防盗开关(cmd:5) 5.6. 设置电池类型(cmd:7) 5.7. 开始录⾳(cmd:8) 5.8. 停⽌录⾳(cmd:9) 5.9. 修改服务器地址(cmd:11) 5.10. 控制语⾳播报(cmd:14) 5.11. 查询服务器地址 (cmd:16) 5.12. 查询设备GPS信号强度(cmd:17) 5.13. 查询设备GSM信号强度(cmd:18) 5.14. 设备重启(cmd:21) 5.15. 设置电⻔与设防状态关联(cmd:22) 5.16. 查看电⻔与设防状态关联(cmd:23) 5.17. 设备关机(cmd:25) 5.18. 设置蓝⽛操作模式(cmd:26) 5.19. 开关后轮锁 (cmd:28) 5.20. 打开电池仓锁 (cmd:29) 5.21. 单条语⾳定制 (cmd:30) 5.22. 查询内部参数 (cmd:31) 5.23. 设置内部参数 (cmd:32) 小安科技 5.24. 启动/熄⽕⻋辆 (cmd:33) 5.25. 查询设备状态信息 (cmd: 34) 5.26. 远程升级 (cmd: 35) 仅限内部使用 5.27. 查询定制语⾳列表 (cmd:36) 5.28. 查询电池设备内部参数(cmd:37) 5.29. 设置电池设备内部参数(cmd:38) 5.30. 获取电池设备状态信息(cmd:39) 5.31. 开关电池仓锁(cmd:40) 5.32. 获取BMS实时数据(cmd:41) 5.33. 获取BMS固定数据(cmd:42) 5.34. 设置BMS参数(cmd:43) 5.35. 获取控制器数据(cmd:44) 5.36. 设置控制器限速(cmd:45) 5.37. 设置控制器⽋压值(cmd:46) 5.38. 设置控制器限流值(cmd:47) 
+
+===== PAGE 2 =====
+
+5.39. 设置控制器缓启动(cmd:48) 5.40. 设置蓝⽛参数(cmd:49) 5.41. 更新内置围栏数据(cmd:50) 5.42. 设置喇叭是否为beep(cmd:51) 5.43. 设置设备是否为摩托⻋模式(cmd:54) 5.44. 蓝⽛远程升级(cmd:55) 5.45. 开关控制器⼤灯(cmd:56) 5.46. 整套语⾳定制(cmd:57) 5.47. ⽣产获取设备状态信息 (cmd: 59) 5.48. 部署城市电⼦围栏(cmd:60) 5.49. 永安⾏蓝⽛参数配置(cmd:61) 5.50. 永安⾏蓝⽛参数获取(cmd:62) 5.51. 获取蜜蜂出⾏控制器信息(cmd:63) 5.52. 永安⾏查看设备状态(cmd:64) 5.53. 获取乐⾏天下版本数据(cmd:65) 5.54. 获取BMS_V2数据(cmd:66) 5.55. 配置电池⼯作状态(cmd:67) 5.56. 配置电池均衡状态(cmd:68) 5.57. 配置电池设备压差告警阈值(cmd:69) 5.58. 设置充电MOS开关(cmd:70) 5.59. 设置放电MOS开关(cmd:71) 5.60. 设置测试⼤板⼯作模式(cmd:72) 5.61. 获取基站定位(cmd:73) 5.62. 获取基站信息(cmd:74) 5.63. ⽆线钥匙学习(cmd:75) 5.64. 升级操作系统(cmd:76) 5.65. 获取设备SIM卡信息(cmd:77) 5.66. 超级权限锁⻋(cmd:78) 5.67. BMS升级接⼝(cmd:79) 5.68. 产品配置升级接⼝(cmd:80) 5.69. 默认语⾳升级接⼝(cmd:81) 5.70. 开关头盔锁(cmd:82) 5.71. 控制器OTA升级接⼝(cmd:83) 5.72. 设置电池锁(cmd:84) 小安科技 5.73. 查询蓝⽛道钉信息(cmd:85) 5.74. 设置钢丝锁(cmd:86) 5.75. 升级内部程序⽂件 (cmd:87) 仅限内部使用 5.76. 升级BMS固件(cmd:88) 5.77. 获取WIFI定位 (cmd:89) 5.78. 定制超速提⽰⾳ (cmd:90) 5.79. 设置呼吸灯参数 (cmd:91) 5.80. 设置⻋辆断动⼒(cmd:92)（不建议使⽤，后续断动⼒在json33中实现了） 5.81. 设置控制器参数(cmd:93) 5.82. 设置刷卡⽤⻋计费参数 (cmd:94) 5.83. 摄像头通⽤指令接⼝(cmd:95) 5.84. 通⽤升级接⼝(cmd:96) 5.85. 设置硬件参数 (cmd:97) 5.86. 摄像头拍照控制(cmd:98) 
+
+===== PAGE 3 =====
+
+5.87. 远程调试指令(cmd:99) 5.88. 设置设备恢复出⼚配置(cmd:100) 5.89. 开关尾箱锁(cmd:102) 5.90. 设置⻋辆业务信息 (cmd:103) 5.91. 呼吸效果描述 5.92. 导航信息描述 5.93. 路径分段信息描述 5.94. 配置智能头盔锁参数(cmd:104) 5.95. 获取智能头盔锁参数(cmd:105) 5.96. 获取智能头盔锁数据(cmd:106) 5.97. 扫描并绑定蓝⽛智能头盔(cmd:107) 5.98. 查询蓝⽛智能头盔信息(cmd:108) 5.99. 查询和配置超载模块载重数值(cmd:109) 5.100. 设置千寻服务端密钥(cmd:110) 5.101. 远程监听串⼝指令(cmd:111) 5.102. 远程调试串⼝指令(cmd:112) 5.103. 临时状态触发指令(cmd:113) 5.104. 获取流量统计信息(cmd:114) 5.105. 设置⻋辆附近站点信息 (cmd:115) 5.106. 查询和设置蓝⽛嗅探规则 (cmd:116) 5.107. 查询蓝⽛嗅探扫描结果 (cmd:117) 5.108. 设置蚂蚁链信息 (cmd:118) 5.109. 查询和配置超载模块通⽤命令(cmd:119) 5.110. 设置和查询apn规则(cmd:120) 5.111. 触发播放动态语⾳指令(cmd:121) 5.112. 触发设备上传⽂件指令(cmd:122) 5.113. 精准电量电压曲线设置指令(cmd:123) 1. 概述 本⽂档定义了服务器向⼩安智能⻋机设备发送命令的通信协议。所有的命令均由接⼊服务器通过CMD_WILD命令（详细字段描 述⻅⼩安科技BIN协议）透传到设备，设备即将以相应消息头回复给服务器。 小安科技 2. 机制 请求消息格式 仅限内部使用 { "c": xxx, "param": { "par1": xxx, "par2": xxx } } NOTE 接⼊服务器需将该报⽂加上⼆进制消息头下发到设备，命令字为CMD_WILD 响应消息格式 
+
+===== PAGE 4 =====
+
+{ "code": xxx "result": { xxx } } 其中 code 字段表⽰错误码，result ⾥的信息为结果信息。所有消息设备均有回复，若⽆消息体，回应 code 字段。 NOTE 当 code 不为 CODE_SUCCESS 时，result 字段会被省略。 服务器请求消息⽰例: 0 1 2 3 4 5 6 7 8 9 A B C D E F 0123456789ABCDEF 01 aa 55 00 06 00 1c 7b 22 63 22 3a 34 2c 22 70 61 .U....{"c":4,"pa 02 72 61 6d 22 3a 7b 22 64 65 66 65 6e 64 22 3a 31 ram":{"defend":1 03 7d 7d }} 设备响应消息⽰例: 0 1 2 3 4 5 6 7 8 9 A B C D E F 0123456789ABCDEF 01 aa 55 00 06 00 0a 7b 22 63 6f 64 65 22 3a 30 7d .U....{"code":0} 3. 错误码 错误码 命令字 含义 CODE_SUCCESS 0 操作成功 CODE_RANGE_TOO_LARGE 105 请求范围过⼤ CODE_MEM_NOT_ENOUGH 110 设备内存错误 CODE_CMD_NOT_SUPPORT 111 设备不⽀持该指令 小安科技 CODE_PARAM_INALID 114 参数不合法 CODE_PARAM_MISSING 115 参数缺失 仅限内部使用 CODE_ERR_HTTP_CID 116 HTTPCID错误 CODE_ERR_HTTP_URL 117 HTTPURL错误 CODE_ERR_HTTP_USERDATA 118 HTTPUSERDATA错误 CODE_ERR_HTTP_WRITEDATA 119 post数据写⼊modem时错误 CODE_ERR_HTTP_ACTION 120 HTTPACTION除去常301 500 601 603 404错误的其他错 CODE_ERR_HTTP_POSTREAD 121 post读取服务器返回数据失败 CODE_ERR_HTTP_IS_PROCING 122 http中正在执⾏进程 
+
+===== PAGE 5 =====
+
+错误码 命令字 含义 CODE_ERR_HTTP_READFILE 123 post中读取⽂件数据失败 CODE_ERR_HTTP_MOVEDPERMANENTLY 124 301 error CODE_ERR_HTTP_NOTFOUND 125 404 error CODE_ERR_HTTP_REQUESTTIMEOUT 126 408 error CODE_ERR_HTTP_INTERNALSERVERERROR 127 500 error CODE_ERR_HTTP_GATEWAYTIMEOUT 128 504 error CODE_ERR_HTTP_NETWORKERROR 129 601 error CODE_ERR_HTTP_DNSERROR 130 603 error CODE_ERR_FILE_ERROR 131 设备存储失败 CODE_ERR_CAR_NOT_STOP 132 ⻋辆未停⽌ CODE_ERR_UPGRADE_CRCERROR 133 crc校验失败 CODE_ERR_OPEN_GPRS_FAILED 134 http操作失败 CODE_ERR_OPERATION_TIMEOUT 135 设备操作超时 CODE_ERR_OPERATION_ERROR 136 设备操作失败 CODE_ERR_OUT_OF_TIME 137 命令超时 CODE_ERR_CONTINUALLY 138 操作过于频繁 CODE_ERR_ACCESS_DENY 139 超级锁⻋功能开启，⽆法操作 CODE_ERR_OTA_UPGRADING 140 控制器或者BMS OTA升级中，⽆法操作 CODE_ERR_NO_POWER 141 ⼤电不在,没法操作 小安科技 CODE_ERR_OVERLOAD 142 超载 CODE_ERR_ANGEL_DISSATISFY 143 ⻆度不满⾜条件 仅限内部使用 4. 消息结构 控制消息统⼀采⽤ JSON 格式，便于扩展和调试可读性。 发往设备的消息固定包含⼀个 c 字段（cmd），表⽰命令码，param 参数根据具体的命令字⽽不同，没有参数时 param 可省 略。 下⽂仅描述下发消息中的 cmd 字段和设备返回消息中的 result 字段。 设备返回给的 result 信息也根据具体命令字⽽不同，对于只关⼼成功失败的命令字，仅由code 字段表达，result 字段可省 略。 c 字段同等级，可以填⼊tm和dt两个字段，以实现命令超时到达检测的功能，具体描述⻅下表： 
+
+===== PAGE 6 =====
+
+tm number 消息发出时的unix时间戳，如 1526719051对应2018-05-19 16:37:31，当消息到达中控时超过dt时 ⻓，则中控将该消息认为是超时到达， 并丢弃不处理 dt number 消息超时的时⻓，单位s，可不填则默 认15s c 字段同等级，可以填⼊isDelay和delayTime两个字段，以实现命令延迟的功能，具体描述⻅下表： isDelay number 延迟功能开关，0：⽆延迟，1：使能延 迟，2：取消单条延迟命令，3：取消所 有延迟命令 delayTime number 命令延迟时⻓，isDelay为1时⽣效，单 位s IMPORTANT 以下仅描述请求消息的 param 参数和返回消息的 result 参数，⽆描述的表⽰相应参数为空，可省略。 5. 命令字 5.1. 获取设备状态信息(cmd:0) 字段 类型 描述 autolock object ⾃动落锁对象 sw integer ⾃动落锁开关[0,1] period integer ⾃动落锁周期[min] battery object 电量数据对象 type integer 电池类型[12,24,36,48,60,72] 小安科技 percent integer 电池剩余电量[%] voltage integer 电源电压 mV 仅限内部使用 GSMSignal integer 设备GSM信号强度[0~31] acc integer 电⻔开启状态[0,1] defend integer 设防状态[0,1] isBeep integer 是否beep响应(⽆语⾳)[0,1] pkeType integer PKE模式[0(PKEPHONE),1(PKEKEY)] audioType integer 语⾳类型 0: 默认 ⾮0: 定制语⾳ 
+
+===== PAGE 7 =====
+
+下⾏报⽂⽰例: "cmd": { "c":0 } 上⾏报⽂⽰例: { "code": 0, "result": { "autolock": { "sw": 1, "period": 1 }, "battery": { "percent": 100, "voltage": 240, "type": 0 }, "isMotor": 0, "defend": 0, "GSMSignal": 31, "gps": { "timestamp": 1548656575, "lat": 30.502949, "lng": 114.428932, "speed": 0, "course": 0 } } } 小安科技 5.2. 获取当前位置(cmd:1) Table 1. 当前位置信息 字段 类型 描述 仅限内部使用 gps object GPS 消息体，若未定位，该字段省略 timestamp integer GPS 时间戳 lat integer 纬度 lng integer 经度 speed integer 速度 course integer ⽅向 
+
+===== PAGE 8 =====
+
+字段 类型 描述 cells object 基站信息，若GPS已定位,该字段省略 mcc integer mnc integer cell array Table 2. cell 数组单元 lac integer ci integer rxl integer 请求消息 { "c":1 } 响应消息 { "code": 0, "result": { "gps": { "timestamp": 1548662181, "lat": 30.502937, "lng": 114.428894, "speed": 0, "course": 64 } 小安科技 } } 仅限内部使用 5.3. 设置⾃动落锁(cmd:2) 字段 类型 描述 备注 sw integer ⾃动落锁开关[0,1] period integer ⾃动落锁周期[min] 如果设置了period_s 该字段不可⻅ period_s integer ⾃动落锁周期[s] 如果设置了period 该字段不可⻅ 
+
+===== PAGE 9 =====
+
+下⾏报⽂⽰例: { "c":2, "param": { "sw":1, "period":10, "period_s":50 } } 上⾏报⽂⽰例: { "code": 0 } 5.4. 设置防盗开关(cmd:4) Table 3. 请求消息 字段 类型 必 描述 选 defend integer 必 防盗开关[0,1] 选 idx integer 可 语⾳idx 选 如果⽆该字段，成功后默认播放语⾳1（锁⻋成功）或2（开锁成功） 如果有该字段，成功后播放语⾳idx: idx 如果不⽀持，视为⽆该字段 volume integer 可 语⾳⾳量<1,100> 选 如果⽆该字段，默认100 url string 可 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) 选 小安科技 crc integer 可 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT 选 仅限内部使用 type string 可 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 选 isTBeacon integer 可 是否使⽤道钉设防 选 如果⽆该字段或该字段为0，成功后不使⽤道钉进⾏设防 如果有该字段并且是1，成功后使⽤道钉进⾏设防 如果设备不⽀持，视为⽆该字段 
+
+===== PAGE 10 =====
+
+tBeaconRange float 可 蓝⽛道钉检测阈值(isTBeacon=1有效), 单位：-dBm 选 如果有tBeaconRange字段且⾮零，忽略道钉RSSI限制，采⽤阈值做限制判断 如果⽆tBeaconRange字段或者为零，则使⽤道钉⼴播RSSI限制值做距离判断 如果设备不⽀持，则会⽆视该字段 isSlopeStake integer 可 是否使⽤有桩坡度停⻋检测设防(isDefend=1有效) 选 如果⽆该字段或者该字段为0，则不使⽤有桩坡度检测设防 如果有该字段且值为1，则使⽤有桩坡度检测设防 如果设备不⽀持，则会⽆视该字段 isRFID integer 可 是否使⽤RFID检测设防(isDefend=1有效) 选 如果⽆该字段或者该字段为0，则不使⽤RFID检测设防 如果有该字段且值为1，则使⽤RFID检测设防 如果设备不⽀持，则会⽆视该字段 isKickstand integer 可 是否使⽤磁感应脚撑信息设防(isDefend=1有效) 选 如果⽆该字段或者该字段为0，则不使⽤磁感应脚撑设防 如果有该字段且值为1，则使⽤磁感应脚撑设防 如果设备不⽀持，则会⽆视该字段 isCamera integer 可 是否使⽤摄像头信息设防(isDefend=1有效) 选 如果⽆该字段或者该字段为0，则不使⽤摄像头设防 如果有该字段且值为1，则使⽤摄像头设防 如果设备不⽀持，则会⽆视该字段 isHelmetLockOn integer 可 是否使⽤头盔锁的上锁信号关联设防(isDefend=1有效) 选 0:常规设防(如⽆该字段，默认为0) 1:头盔锁上锁后才可以设防⻋辆。 (4芯头盔锁感应反馈有效时，设防成功，同时执⾏⼀次上锁动作；否则不设防并返回 错误码) (6芯头盔锁感应信号和上锁信号同时有效时，设防成功，否则不设防并返回错误码) isLockHelmet integer 可 是否使⽤还⻋时同步操作关闭头盔锁(isDefend=1有效) 选 0:常规设防(如⽆该字段，默认为0) 1:如头盔感应信号有效则执⾏关闭头盔锁，如关闭后检测到上锁信号和感应信号不全有 效，则⽴即打开头盔锁。 小安科技 (不论头盔锁上锁状态如何，均正常锁⻋，播放锁⻋提⽰⾳) (如果检测到头盔锁感应信号⽆效，则不执⾏头盔锁上锁动作) (还⻋后，任意时刻正常放⼊头盔，头盔锁应能⽴即感应上锁，上锁失败仍然开锁) 仅限内部使用 is90degree integer 可 是否使⽤90度检测设防(isDefend=1有效) 选 如果⽆该字段或者该字段为0，则不使⽤90度检测设防 如果有该字段且值为1，则使⽤90度检测设防 如果设备不⽀持，则会⽆视该字段 biasDegree integer 可 90度检测⻆度偏差，单位度，如270±10度中的10(isDefend=1，且is90degree=1有效) 选 targetDegree integer 可 90度检测⽬标⻆度，单位度，如270±10度中的270(isDefend=1，且is90degree=1有 选 效) 
+
+===== PAGE 11 =====
+
+如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc. NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 Table 4. 设防响应消息 字段 类型 描述 defend integer 当前设防状态 (⽼版本可能⽆该字段) lon integer 所在位置经度 (⽼版本可能⽆该字段) lat integer 所在位置纬度 (⽼版本可能⽆该字段) timestamp integer 时间戳,单位:秒 (⽼版本可能⽆该字段) event integer 道钉事件 (道钉还⻋响应字段) 0: 道钉信息不可⽤ 1: 道钉启动成功事件 2: 道钉设防成功事件 tBeaconAddr string 蓝⽛道钉MAC地址 (道钉还⻋响应字段) tBeaconId string 蓝⽛道钉ID (道钉还⻋响应字段) tBeaconSOC integer 蓝⽛道钉剩余SOC (道钉还⻋响应字段) tBeaconVsn string 蓝⽛道钉版本号 (道钉还⻋响应字段) RFID object RFID响应消息体 (RFID还⻋响应字段) event integer RFID还⻋事件 0: RFID标签未检测到 1: RFID标签读取正常 2: RFID读卡器未连接 id string RFID标签的UUID 小安科技 kickStand object 仅限内部使用 event integer 脚撑感应状态 0: 脚撑感应信号⽆效 1: 脚撑感应信号有效 type integer 脚撑类型 * 1:磁感应脚撑 * 2:读卡器脚撑 * 3:读卡器+磁感应脚撑 magState integer 磁传感器状态：0:不在位;1:在位（type = 2时忽略） 
+
+===== PAGE 12 =====
+
+rfState integer 读卡器状态（type = 1 时忽略） * 0:标签未检测到 * 1:标签读取正常 * 2:读卡器未连接 version string 读卡器固件版本号（type = 1 时忽略） cardID string 标签卡号（type = 1 时忽略） camera object event integer 摄像头设防状态 * 0：摄像头检测不在停⻋点 * 1：摄像头检测在停⻋点 * 2：摄像头通信异常 * 3：摄像头内部异常 version integer 摄像头版本号 errorCode integer 详⻅“摄像头错误码” Table 5. 摄像头错误码 错误码 值 含义 DVR_ERROR_SUCCESS 0 成功 DVR_ERROR_CAMERA_CAPTURE_FAILED 1 拍照失败 DVR_ERROR_CHECK_FILEFAILED 10 拍照检测⽂件坏了 DVR_ERROR_CHECK_YELLOW 11 拍照检测失败1 DVR_ERROR_CHECK_WHITE 12 拍照检测失败2 DVR_ERROR_CHECK_DISTANCE 13 拍照检测距离1失败 DVR_ERROR_CHECK_DISTANCE2 14 拍照检测距离2失败 小安科技 DVR_ERROR_CHECK_POINTLOW 15 拍照检测点⽐较少 DVR_ERROR_IS_RUNING 100 运⾏中 仅限内部使用 请求消息(蓝⽛道钉还⻋) 
+
+===== PAGE 13 =====
+
+{ "c":4, "param": { "defend":1, "idx":14, "isTBeacon":1, "tBeaconRange":80 } } 正常设防成功响应消息 { "code":0 } RFID还⻋成功响应消息 { "code":0 "result": { "defend":1, "lat":31.256532, "lon":114.25362, "timestamp":1602352635, "RFID":{ "event":1, "id":"12345678" } } } 5.5. 查询防盗开关(cmd:5) 字段 类型 描述 小安科技 defend integer 防盗开关 0：关闭 仅限内部使用 1：开启 请求消息 { "c":5 } 响应消息 
+
+===== PAGE 14 =====
+
+{ "code":0, "result": { "defend"：1 } } 5.6. 设置电池类型(cmd:7) 字段 类型 描述 batterytype integer 电池类型[12,24,36,48,60,72],默认48 NOTE 请求消息中不带参数表⽰查询 请求消息 { "c":7, "param": { "batterytype":12 } } 响应消息 返回设置结果和当前中控设置的电池类型值 { "code":0 "result": { "batterytype":12 } } 小安科技 5.7. 开始录⾳(cmd:8) 仅限内部使用 请求消息 { "c":8 } 响应消息 
+
+===== PAGE 15 =====
+
+{ "code":0 } 失败 监听次数超限 { "code":112 } 5.8. 停⽌录⾳(cmd:9) 请求消息 { "c":9 } 响应消息 { "code":0 } 5.9. 修改服务器地址(cmd:11) 字段 类型 描述 server string 服务器 IP 或者域名 + 端⼝（可选） 请求消息 设置服务器地址：IP+端⼝ { "c":11, "param": 小安科技 { "server":"110.111.20.2:8888" } } 仅限内部使用 设置服务器地址： 域名+端⼝ { "c":11, "param": { "server":"server.xiaoan.com:8888" } } 
+
+===== PAGE 16 =====
+
+5.10. 控制语⾳播报(cmd:14) 字段 类型 必选 描述 idx integer 必选 语⾳ ID volume integer 可选 语⾳⾳量<1,100>, 可选。 如果⽆该字段，默认100 url string 可选 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) crc integer 可选 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT type string 可选 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc. 请求消息 { "c":14, "param": { "idx": 5, "volume":60 } } 响应消息 { "code":0 } 5.11. 查询服务器地址 (cmd:16) 小安科技 请求消息 { 仅限内部使用 "c":16 } 响应消息 { "code": 0, "result": { "server": " server.xiaoan.com:9880" } } 
+
+===== PAGE 17 =====
+
+5.12. 查询设备GPS信号强度(cmd:17) Table 6. GPS信号强度 字段 类型 描述 fixMode integer 0=GSP ERROR 1=GPS 未定位 2=GPS 2D定位 3=GPS 3D定位 请求消息 { "c":17 } 响应消息 { "code": 0, "result": { "fixMode":3, "GPSSignal":1.27, "satellites":7, "HDOP":1.27, "VDOP":0.88, "PDOP":1.54, "inUse":7, "inView":9 } } 5.13. 查询设备GSM信号强度(cmd:18) Table 7. GSM信号强度 小安科技 字段 类型 描述 GSMSignal integer 0-10 弱信号 仅限内部使用 10-20 稍强信号 20-31 强信号 下⾏报⽂⽰例: "cmd": { "c":18 } 
+
+===== PAGE 18 =====
+
+上⾏报⽂⽰例: { "code": 0, "result": { "GSMSignal":23 } } 5.14. 设备重启(cmd:21) 请求消息 { "c":21 } 响应消息 { "code":0 } NOTE 由于设备即将重启，所以可能接收不到响应消息。 5.15. 设置电⻔与设防状态关联(cmd:22) 字段 类型 描述 sw integer 0解除关联 1关联 请求消息 { 小安科技 "c":22, "param": { "sw":1 仅限内部使用 } } 响应消息 { "code":0 } 5.16. 查看电⻔与设防状态关联(cmd:23) 请求消息 
+
+===== PAGE 19 =====
+
+{ "c":23 } 响应消息 { "code":0, "result": { "sw":1 } } 5.17. 设备关机(cmd:25) 请求消息 { "c":25 } 响应消息 { "code":0 } NOTE 由于设备即将关机，所以响应消息可能不能得到回复 5.18. 设置蓝⽛操作模式(cmd:26) 请求消息 字段 类型 描述 备注 小安科技 type integer 蓝⽛操作模式： 此字段必要 0：⼿机操作模式 仅限内部使用 1：钥匙操作模式 key string ascii格式的蓝⽛12位MAC地址 若type为0, 此字段可省略 isClear integer 是否清除历史蓝⽛钥匙绑定配置 若type为0, 此字段可省略 isClear:1 清除 isClear:0 保持原有的 若type为1且没有该字段 默认isClear=0 请求消息 
+
+===== PAGE 20 =====
+
+{ "c":26, "param": { "type":0 } } { "c":26, "param": { "type":1, "key":"123456789012" } } 响应消息 { "code":0 } 备注：蓝⽛钥匙⼀经配置即存储在配置中,⼀个设备最多⽀持5个不同钥匙，相同钥匙不累计；配置钥匙后切 NOTE 换为⼿机操作模式，钥匙配置仍旧存在配置中,如果想要配置成钥匙只需要附带任意已有钥匙进⾏⼀次模式切 换即可 IMPORTANT ⽤例配置钥匙的格式在NRF抓包中看到的MAC地址为 12:90:78:56:34:12 5.19. 开关后轮锁 (cmd:28) 字段 类型 必选 描述 sw integer 必选 后轮锁开关。0:解锁 1:上锁 小安科技 idx integer 可选 语⾳idx, 可选 如果⽆该字段，成功后不播放语⾳ 如果有该字段，成功后播放语⾳idx: idx 仅限内部使用 如果不⽀持，视为⽆该字段 volume integer 可选 语⾳⾳量<1,100>, 跟随idx可选 如果⽆该字段，默认100 url string 可选 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) crc integer 可选 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT type string 可选 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 
+
+===== PAGE 21 =====
+
+如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc. NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 请求消息 { "c":28, "param": { "sw":1, "idx":14 } } 响应消息 { "code":0 } 5.20. 打开电池仓锁 (cmd:29) 请求消息 字段 类型 必选 描述 idx integer 可选 语⾳idx, 可选 如果⽆该字段，成功后不播放语⾳ 如果有该字段，成功后播放语⾳idx: idx 如果不⽀持，视为⽆该字段 volume integer 可选 语⾳⾳量<1,100>, 跟随idx可选 如果⽆该字段，默认100 小安科技 url string 可选 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) crc integer 可选 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT 仅限内部使用 type string 可选 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc. NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 
+
+===== PAGE 22 =====
+
+{ "c":29 } 或者 { "c":29, "param":{ "idx":14 } } 响应消息 { "code":0 } NOTE 该命令适⽤于电磁阀式的电池仓锁，只有开启命令，没有关闭命令，依靠外⼒按压弹簧装置进⾏关闭。 5.21. 单条语⾳定制 (cmd:30) 字段 类型 描述 idx integer 语⾳ ID url string 语⾳⽂件下载的HTTP地址 (2G版本只⽀持amr格式,4G版本可⽀持amr、wav和mp3三种格式) 当该参数为空字符串或者缺省时，表⽰删除定制语⾳恢复系统默认语⾳ crc integer 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT type string 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 请求消息 小安科技 { "c":30, 仅限内部使用 "param": { "idx":5, "url":"http://server.xiaoan.com/file/alarm.amr", "crc": 12345, "type": "amr" } } 响应消息 
+
+===== PAGE 23 =====
+
+{ "code":0 } 最少只需要写idx和url两个字段： { "c":30, "param": { "idx":5, "url":"http://server.xiaoan.com/file/alarm.amr" } } 如果需要恢复系统默认语⾳，以下两种格式均可： { "c":30, "param": { "idx":5, "url":"" } } 或者 { "c":30, "param": { "idx":5 } } 小安科技 5.22. 查询内部参数 (cmd:31) Table 8. 内部参数表 字段 类型 描述 仅限内部使用 freq_norm integer 正常模式下的上报周期，单位[秒]默认 600 freq_move integer 运动状态下的上报周期，单位[秒]默认 5 isOverSpeedOn integer 超速报警使能开关 1:打开 0:关闭 isAutoLockOn integer ⾃动落锁功能开关 1:打开 0:关闭 isMoveAlarmOn integer 移动告警功能开关 1:打开 0:关闭 autoLockPeriod integer ⾃动落锁周期 单位[秒] 范围[300~3600] 默认600 
+
+===== PAGE 24 =====
+
+audioRatio float 语⾳⾳量系数，范围[0.1~1.0] 默认 1.0 isNightVoiceOn integer 夜间语⾳功能是否打开 1:打开 0:关闭 isFenceEnable integer 内置围栏是否使能 0:失能 1:使能 2:在设备离线时⽣效 fenceVersion integer 内置围栏版本号 isTBeaconEnable integer 蓝⽛道钉还⻋使能：禁能 0，使能 1 TBeaconthresholdCompensate integer 道钉阈值补偿值[dBm] 范围:-128~127 isTurnOverEnable integer 倾倒检测使能：1:使能 0:失能 isRFIDEnable integer RFID使能：1:使能 0:失能 turnOverAngle integer 倾倒报警⻆度范围：0-90° turnOverAudioPeriod integer 倾倒报警周期，单位[秒]默认 600 audioRatioOverSpeed float 超速报警⾳量系数：范围0-1，1代表最⼤100％ lowVoltageThreshold integer 低电压报警阈值[mV] isEtcSOC integer isAutoEtcSoc打开时, 该参数表⽰控制器⼀线通电池SOC数据状态, 1:上报控 制器⼀线通电池SOC 0:⼀线通功能异常或不⽀持⼀线通电池; isAutoEtcSoc 关闭时, 该参数可设置, 表⽰控制器⼀线通电池SOC的开关 1:使能 0:失能 waitEtcSOCtime integer isEtcSOC为1时⽣效，更换电池后给控制器设防通电等待控制器⼀线通SOC 数据的时间，单位秒，默认10秒 注意等待状态退出的三种情况: 1.超时; 2.中控读取到正常SOC值; 3.中控接收到Json.C33或Json.C4指令 bmsType integer BMS类型 * 0 ⽆BMS * 1 ⼩安BMS协议 小安科技 * 2 南都BMS协议 * 4 星恒BMS协议 * 7 泰⽐特Modbus BMS协议 * 8 宁德时代电池Modbus * 9 智圣BMS协议 * 仅限内部使用 10 固安BMS协议 * 12 美团助⼒⻋BMS协议 * 14 ⻘桔modbus BMS协议， 波特率115200，奇校验 * 16 氢航科技氢BMS协议 * 17 时代中科 BMS协议 * 18 盛世氢电池 BMS协议 * 19 智慧动锂Modbus BMS协议 * 20 狗熊望远镜 BMS协议 bmsMixTypes integer BMS混合类型，意为可能存在多种电池混⽤，中控需要按类型定义按序⾃识 array 别⽣效； 其内容取值与bmsType定义⼀致，且最多⽀持3种，如[1,4]含义为⼩安bms 和星恒bms协议⾃适应，当bmsMixTypes为空时bmsType才能⽣效 
+
+===== PAGE 25 =====
+
+ccuType integer 控制器类型 * 0 ⽆控制器通信 * 1 ⼩安控制器协议 * 2 奕⻁控制器协议 * 3 ME3晶汇控制器协议 * 4 7号电单⻋控制器协议 * 7 泰⽐特协议控制器通信，增加SOC⾼位填⾄低位异常过滤逻辑 * 8 泰⽐特0x09协议控制器通信 * 9 泰⽐特Modbus控制器协议 isBleKeyEnable integer 蓝⽛钥匙功能使能：1:使能 0:失能 如果蓝⽛钥匙失能，则默认启动蓝⽛⼴播(同蓝⽛操作模式) is433KeyEnable integer 433钥匙功能使能：1:使能 0:失能 beaconRssi integer 蓝⽛道钉判断阈值，范围[20~128] overspeedThreshold integer 超速报警阈值,取值范围0~25,默认:15 SHelmetMac string [仅查询]绑定的智能头盔蓝⽛mac地址，默认为"" isOvldEnable integer 超载模块开关 1:打开 0:关闭 ovldWeightThs integer 超载重量阈值，已载⼀⼈的情况下重量变化量超过则触发超载，单位：kg ovldOverWeightThs integer 超重重量阈值，总重量超过此阈值则触发超载，单位：kg ovldType integer [仅查询]超载模块类型 * 0:不⽀持 * 1:⼩安减震称重⽅案 * 2:压⼒薄膜超载⽅案 * 3:控制器电机超载⽅案 * 4:控制器薄膜超载⽅案 * 5:压⼒薄膜串联超载⽅案 * 6:⼩安减震TOF超载⽅案 resetElectricEnergy float [仅设置]发送1清除中控统计电能消耗值 defendPowerLoss float [仅查询]⻋辆在设防状态下的平均补偿功率，单位：W 小安科技 runningPowerLoss float [仅查询]⻋辆在撤防状态下的平均补偿功率，单位：W isMileSocEnable integer 根据⾥程计算SOC的功能开关，1:打开 0:关闭，设置后即根据SOC=(电池总 仅限内部使用 ⾥程-运动总⾥程-静⽌⾥程系数*静⽌时间)/显⽰总⾥程，并上报和显⽰仪表 resetMileSoc integer [仅设置]发送1即重置根据⾥程计算SOC为100% batteryFullMile float 电池总⾥程，由服务端下发告知当前电池在当前⻋型上的总⾥程，单位km， 默认70 dashboardFullMile float 显⽰总⾥程，由服务端下发告知当前⻋型仪表显⽰满电对应的⾥程，单位 km，默认70 defendMileLoss float ⻋辆在静⽌设防状态下的⾥程系数补偿，单位：km/hour，默认0 
+
+===== PAGE 26 =====
+
+MileSocAdjustPoints array ⾥程电量电压校准点集合，当设防下开路电压⼩于某个点，且⾥程统计的电 量⼤于其索引soc(附近两点距离平均)，则认为需要将电量校准为索引soc； 其中每个点的格式为[voltage, soc]，单位mV和%，默认数据：[[47500, 45], [46700, 30], [46000, 20], [43000, 0]] cameraType integer [仅查询]摄像头类型 * 0:⽆摄像头 * 1:笃远485接⼝摄像头,波特率9600 * 2:笃远UART接⼝摄像头,波特率115200 * 3:德图485接⼝摄像头,波特率9600 * 4:七七摄像头 isAutoCameraEnable integer ⾃动摄像头识别功能开关 1:打开 0:关闭 autoCameraAudioEnable integer ⾃动摄像头识别成功语⾳提⽰开关，1:打开 0:关闭，isAutoCameraEnable 使能后⽣效 cameraReqColour integer 摄像头⽩天识别的颜⾊，默认1，取值范围： 01-⻩⽩、02-⻩蓝、03-蓝⽩、04-蓝⽩⾼精度、05-蓝⽩A、06-⻩⽩⾼精度、 07-蓝⽩中精度、08-蓝⽩夜晚、09-⻩蓝B、10-红⽩、11-红⽩夜晚、12 红⽩ ⾼精度、13-绿⽩T型、14-深绿⽩T型演⽰、15-⻩⽩夜晚 cameraReqNightColour integer 摄像头夜晚识别的颜⾊，默认15，取值范围同cameraReqColour cameraReqAngle integer 摄像头允许的还⻋⻆度，默认20，范围0~30° cameraReqColourVsn string 摄像头⽩天识别颜⾊对应的配置版本号，c96摄像头差分升级后即修改 cameraReqNightColourVsn string 摄像头夜晚识别颜⾊对应的配置版本号，c96摄像头差分升级后即修改 rtkDefendKeepTime integer 设防后保持rtk连接的时间⻓度，默认30，单位s helmetType integer [仅查询]头盔锁类型 helmetWearPromptMaxTimes integer 静⽌状态下，头盔未佩戴提⽰⾳的最⼤重复次数，默认0：不限次数；如5： 最多播放5次，重新由运动到静⽌则再播放5次 protectVoltage integer 中控电池低压休眠 单位：mV 默认：39000 小安科技 restoreVoltage integer 中控电池休眠唤醒 单位：mV 默认：45000 仅限内部使用 nightVolume integer 夜间语⾳⼤⼩，范围[10-80] nightStartTime integer 夜间语⾳启⽤时间，单位：⼩时，范围[0-23]，默认20 nightEndTime integer 夜间语⾳结束时间，单位：⼩时，范围[0-23]，默认7 isEtcAccProtect integer 每3秒下发⼀次控制器开电⻔保护，默认：1 开启 isEtcDefendProtect integer 每3秒下发⼀次控制器撤防保护，默认：1 开启 bmsSendPeriod integer BMS上报周期 单位：s ，默认：600 isBLEHelmetWearEnable integer 蓝⽛智能头盔佩戴检测开关，默认：0 
+
+===== PAGE 27 =====
+
+isYKTHelmetWearEnable integer 亚克特头盔锁佩戴检测开关，默认：0 helmetlockAudioType integer 头盔锁归还语⾳序号，默认：252 helmetResetTime integer 头盔锁从开锁到复位的时间 单位：s，默认5 isEtcDashBoardEnable integer 启⽤控制器新仪表显⽰功能，默认：0 关闭 isSendSoc integer 使能bmsSoc、etcSoc同步控制器，旧仪表功能，默认：0 关闭 isAutoEtcSoc integer ⾃动获取控制器（⼀线通）SOC，默认：0-不⾃动获取 1-⾃适应 instruFlag integer 仪表盘状态开关，⼩安控制器协议有该字段 activeFreqSOC integer isEtcSOC开启有效；主动获取⼀线通SOC频率，默认：0 关闭，只在夜间执 ⾏晚8点-第⼆天早上8点，单位：min isBeaconGPSEnable integer 道钉辅助定位开关，默认：0 关闭，部分设备⽀持 isBodpEnable integer 共享定位开关，默认：0 关闭，部分设备⽀持 isPressEnable integer ⼀键还⻋开关，默认：0 关闭，部分设备⽀持 isNavigateEnable integer 仪表导航开关，默认：0 关闭，部分设备⽀持 isUploadFaultInfo integer bin70故障上报开关，默认0 关闭，1 打开 accOnWithGpsSpeedBelow integer 单位km/h，默认0不开启，如设置为10则意味着开电⻔时检测gps速度，⼤ 于10km/h则返回136 shakeShowSocThreshold integer 震动点亮仪表阈值，默认0不开启，为100表⽰震动强度⼤于100点亮仪表(建 议不同⻋型需实测确定) isCruiseControlAudioEnable integer 定速巡航语⾳提⽰功能使能（不影响定速巡航功能，只影响提⽰语⾳），默认 0不开启，1开启 cruiseControlOnAudioIdx integer 定速巡航开启语⾳序号，默认61 cruiseControlOffAudioIdx integer 定速巡航关闭语⾳序号，默认62 小安科技 isBleProbeEnable integer 蓝⽛探针功能开关，默认0：关闭，1：开始扫描并上报bin84 仅限内部使用 bleProbePeriod integer 蓝⽛探针扫描间隔周期，单位秒，默认600 bleProbeDuration integer 蓝⽛探针扫描持续时间，单位秒，默认10 bleProbeMaxNum integer 蓝⽛探针扫描最⼤设备数，默认50 autoParkAudioSw integer ⾃动还⻋提⽰语⾳开关，当满⾜相应规范项条件时⾃动播放语⾳“叮，⻋已经 停好了，您可以还⻋了”，bit0：蓝⽛道钉，bit1：RFID，bit2:90度，bit3： 头盔，bit4：脚撑，bit5：摄像头，bit6：GPS围栏（需提前将附近围栏下发 到设备），默认为0时不触发⾃动播放语⾳，bit位可多选，并结合设备外设类 型⽽⽣效。 
+
+===== PAGE 28 =====
+
+isDeepSleepEnable integer 深度休眠功能开关，新版本设备⽀持，开启后即会在休眠且⼩电池低电后低 频上报定位，关闭或⼤电恢复后则退出深度休眠，默认1：开启，0：关闭 dashboardMilesSource integer 仪表显⽰SOC和剩余⾥程的数据源类型： * 0:不⽀持，即不更新仪表的SOC和剩余⾥程数据 * 1:完全由Json103驱动SOC和剩余⾥程，中控不在本地计算变化量；但是中 控在10min未收到Json103指令设置SOC和剩余⾥程后，由中控本地计算SOC 和剩余⾥程来驱动，在收到Json103设置后退出 * 2:完全由中控本地计算SOC和剩余⾥程来驱动，即当有bms类型时以通信 SOC和换算系数（通过batteryFullMile计算得到）计算⾥程，当为精准电量 ⽅案则⾃⾏换算SOC和换算系数，且不响应下发的Json103设置的SOC和剩余 ⾥程 gpsReportType integer gps上报报⽂类型，0：bin41 gps v4，1：bin56 gps v5，2：bin68 gps v6，不同设备类型的默认值与过往保持⼀致，新设备类型默认值为2 isSmartHelmet integer 是否是智能头盔，当头盔锁类型helmetLockType = 26和27时有效，默认值 1，当头盔降级为普通头盔使⽤时，设置为0 helmetCustomerID integer 头盔锁客⼾ID，当头盔锁类型helmetLockType = 27时有效，默认值0，每 次头盔锁和中控的通信从⽆到有时，中控给头盔锁发送⼀次客⼾ID配置指令 helmetSensitiveMoving integer 骑⾏状态头盔佩戴检测灵敏度，参数暂存在中控，每次⻋辆轮动从⽆到有 时，给头盔锁发送⼀次 helmetSensitiveStillness integer ⾮骑⾏状态头盔佩戴检测灵敏度，参数暂存在中控，每次⻋辆轮动从有到⽆ 时，给头盔锁发送⼀次 cyclePlayAudiotime integer 寻⻋语⾳循环播放时间设定，单位：秒，默认：60, 范围<1,255> defendDelay integer 设防抱死延迟时间, 设防状态下有轮动时, 延迟 X 秒再执⾏抱死操作。 0~10(s), 默认0, 表⽰轮动时⽴即抱死。 lampSocThreshold interger 投影灯关闭电量阈值。当电池电量低于⻔槛时, 不再点亮投影灯。 0~100(%), 默认0, 即任何电量都不关闭投影灯。 请求消息 小安科技 { "c":31 仅限内部使用 } 响应消息 
+
+===== PAGE 29 =====
+
+{ "code": 0, "result": { "mode": 0, "freq_norm": 600, "freq_move": 5, "isOverSpeedOn": 1, "isMoveAlarmOn": 0, "isAutoLockOn": 1, "autoLockPeriod": 600, "audioRatio": 1, "isNightVoiceOn": 0, "isSleepEnable": 0, "isFenceEnable": 0, "isTBeaconEnable": 1, "TBeaconthresholdCompensate": 12, "fenceVersion": 2008251707, "etcType": 1, "isTurnOverEnable": 0, "turnOverAngle": 20, "turnOverAudioPeriod": 600, "setting.etcUpgradeFlg": 0, "isEnablePhysicalKey": 0, "audioRatioOverSpeed": 1, "slopeMinAngle": 5, "slopeMaxAngle": 12, "isRFIDEnable": 1 } } NOTE 通过cmd:32可修改内部参数 NOTE ⽆论是正常模式还是省电模式，运动时的 GPS 上报频率都⼀样，为 freq_move 5.23. 设置内部参数 (cmd:32) 参数描述与cmd:31⼀致。 小安科技 修改单个内部参数的请求消息（打开超速提⽰⾳） 仅限内部使用 { "c":32, "param": { "isOverSpeedOn": 1 } } 响应消息 
+
+===== PAGE 30 =====
+
+{ "code":0 } 修改多个内部参数的请求消息 { "c":32, "param": { "freq_norm": 600, "freq_move": 5, "isOverSpeedOn": 1, "isMoveAlarmOn": 0, "autoLockPeriod": 600, "audioRatio": 1, "isNightVoiceOn": 0, "isFenceEnable": 0, "isTBeaconEnable": 1 } } 响应消息 { "code":0 } NOTE 通过cmd:31获取可配置内部参数 设置内部参数请求消息携带的参数，不需要每次列出所有参数，当需要修改参数时，只需要写⼊⽬标参数名 NOTE 和参数值即可。 5.24. 启动/熄⽕⻋辆 (cmd:33) 小安科技 字段 类型 必 描述 选 acc integer 必 电⻔开关: 仅限内部使用 选 0：熄⽕ 1：启动 cutPower integer 可 断动⼒开关（断动⼒亦即转把失能，与下发的acc字段⽆关联，仅与当前软件电⻔状态 选 关联：如处于关电⻔状态则不执⾏且不置位，如处于开电⻔状态则根据控制器是否⽀ 持断动⼒功能来执⾏，⽀持则执⾏开电⻔且断动⼒并置位断动⼒状态，不⽀持则直接 关电⻔且不置位断动⼒状态）: 0：恢复动⼒(如⽆该字段，默认为0，亦即在断动⼒后普通开电⻔可恢复动⼒) 1：断动⼒ 
+
+===== PAGE 31 =====
+
+idx integer 可 语⾳idx, 可选 选 如果⽆该字段，成功后播放默认语⾳3和4 如果有该字段，成功后播放语⾳idx: idx 如果不⽀持，视为⽆该字段 volume integer 可 语⾳⾳量<1,100>, 跟随idx可选 选 如果⽆该字段，默认100 url string 可 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) 选 crc integer 可 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT 选 type string 可 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 选 isIgnoreFence integer 可 0：常规启动(如⽆该字段，默认为0) 选 1：忽略围栏启动，该次启动不受围栏影响，重新启动或设防或熄⽕或撤防后恢复 isTBeacon integer 可 是否使⽤蓝⽛道钉启动: 选 0:常规启动(如⽆该字段，默认为0) 1:查询到有效道钉信号后启动 isKickstand integer 可 是否使⽤脚撑感应启动⻋辆: 选 0:常规启动(如⽆该字段，默认为0) 1:脚撑感应信号有效后启动。 singleSpeedLimit integer 可 单次限速百分⽐,范围0~100(需控制器⽀持),如果限速为0,默认抱死 选 isHelmetWear integer 可 是否使⽤智能头盔佩戴启动⻋辆，期间头盔未佩戴则10秒后⾃动关闭电⻔: 选 0:常规启动(如⽆该字段，默认为0) 1:头盔佩戴信号有效后启动，⽆效则⼗秒之后关闭电⻔ 2:头盔佩戴信号有效后启动，⽆效则⼗秒之后只断助⼒，不关电⻔ 3:头盔佩戴信号有效后启动，⽆效则⽴即关闭电⻔ 4:头盔佩戴信号有效后启动，取下头盔后仅进⾏语⾳提醒，不断电，待第⼀次轮动信号 小安科技 停⽌后，⽴即断电 5:电⻔正常开启，头盔佩戴信号⽆效则仅播放语⾳提醒，不断电 仅限内部使用 helmetUnlock integer 可 是否使⽤头盔锁解锁关联启动⻋辆(c33+c82组合逻辑): 选 0:常规启动(如⽆该字段，默认为0) 1:开启⻋辆并操作头盔锁解锁，感应到位后⾃动上锁。 2:开启⻋辆并操作头盔锁解锁，不⾃动上锁。 isHelmetReactOff integer 可 是否使⽤头盔锁的头盔离位关联启动⻋辆: 选 0:常规启动(如⽆该字段，默认为0) 1:头盔离位后才可以启动⻋辆，否则返回错误。 
+
+===== PAGE 32 =====
+
+isHelmetLeave integer 可 是否使⽤头盔锁的头盔感应信号（react）关联电⻔，骑⾏过程全程有效: 选 0:常规启动(如⽆该字段，默认为0) 1:当头盔锁的头盔感应信号不在位时打开电⻔，当头盔锁的头盔感应信号在位时关闭电 ⻔； 2:当头盔锁的头盔感应信号不在位时打开电⻔； isOvld integer 可 是否使⽤超载模块关联启动⻋辆: 选 0:常规启动(如⽆该字段，默认为0) 1:此次开电⻔关联超载逻辑，开电⻔前超载则返回失败，开电⻔后超载则不断电仅语⾳ 提醒 2:此次开电⻔关联超载逻辑，开电⻔前超载则返回失败，开电⻔后超载则断电并语⾳提 醒 3:此次开电⻔关联超载逻辑，开电⻔前超载则返回失败，开电⻔后超载只上报超载事件 isPreventRush integer 可 是否使⽤防⻜⻋功能关联启动⻋辆: 选 0:常规启动(如⽆该字段，默认为0) 1:此次开电⻔关联防⻜⻋，未载⼈则返回失败，有载⼈则成功（对于薄膜来说则是有触 点触发，对于减震超载来说则是重量超过阈值） 2:设防前都关联防⻜⻋，默认返回成功，有载⼈则正常开电⻔，未载⼈则断动⼒或断电 ⻔ NOTE ⻋辆启动操作为:撤防 + 解锁后轮 + 点⽕; 如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc. NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 NOTE 单次限速值只在本次开电⻔后⽣效，不会改变全局参数中的限速参数 请求消息 { "c":33, 小安科技 "param": { "acc":1, "idx":14, 仅限内部使用 "volume":100, "isIgnoreFence":0, "isTBeacon":0, } } 响应消息 { "code":0 } 
+
+===== PAGE 33 =====
+
+下发启动命令,设备将执⾏撤防+点⽕操作 NOTE 下发熄⽕命令,设备将执⾏熄⽕操作 5.25. 查询设备状态信息 (cmd: 34) Table 9. 返回消息 字段 类型 描述 defend integer 防盗开关状态： 0：关闭 1：打开 acc integer 电⻔开关：0 关； 1 开 cutPower integer 断动⼒状态 ：0 关； 1 开 voltage integer 电压，单位：伏 voltageMv integer 电压，单位：毫伏 gsm integer GSM 信号强度 wheelLock* integer 后轮机械锁开关状态： 0：未上锁 1：上锁 seatLock integer 后座锁开关状态： 0：未上锁 1：上锁 helmetLock integer 头盔锁上锁状态： 0：未上锁 1：已上锁 helmetReact integer 头盔在位状态： 0：不在位 1：在位 小安科技 （四芯锁⽆helmetReact信号） helmet6Lock integer 6芯头盔锁上锁状态： 仅限内部使用 0：未上锁 1：已上锁 helmet6React integer 6芯头盔在位状态： 0：不在位 1：在位 isWheelSpan integer 轮动状态：0：轮⼦静⽌ 1：轮⼦转动 powerState integer 主电池状态：0：主电池未连接 1：主电池连接正常 audioType integer 语⾳版本（⽤于检验语⾳定制是否成功） 
+
+===== PAGE 34 =====
+
+字段 类型 描述 totalMiles integer 历史总⾥程，单位：⽶ bmsSoc* integer BMS电量，单位：% bmsVoltage* integer BMS电压，单位：mV etcSpeed* integer 控制器实时速度，单位：km/h PosList* object 中控定位信息列表, 具体⻅⽰例 array type integer 定位类型：0：GPS，1：惯导，2：辅助定位 confidence integer 置信度 0- 100 lat double 纬度 lng double 经度 gps* object GPS 消息体，若未定位，该字段省略 timestamp integer GPS 时间戳 lat double 纬度 lng double 经度 speed integer 速度, km/h course integer ⽅向 gpsFixed* object GPS 辅助定位结果，若不满⾜辅助定位条件，则⽆该字段返回 credibility integer 可信度 beaconType integer 信标类型 小安科技 lat double 纬度 lng double 经度 仅限内部使用 insPos* object 惯导定位结果，若没有惯导功能或惯导未投⼊，则⽆该字段返回 lat double 纬度 lng double 经度 cell* object 基站信息，若 GPS 已定位，该字段省略 mcc integer mobile country code mnc integer mobile network code cells array 基站数据数组 
+
+===== PAGE 35 =====
+
+字段 类型 描述 RFID* object RFID响应消息体，若没有连接RFID读卡器，该字段省略 event integer RFID读卡器状态 * 0:RFID标签未检测到 * 1:RFID标签读取正常 * 2:RFID已通电，RFID读卡模块⽆通信 * 3:RFID模块未供电 * 4:RFID通信正常,但内部故障 * 5:识别到标签，但加密规则不匹配 * 255:其他错误 version string RFID读卡器固件版本号，event为2，该字段省略 cardID string 标签卡号，event为1才显⽰此字段 bmsComm integer 当前BMS通信状态：0:BMS未通信;1:BMS正常通信 etcComm integer 当前控制器通信状态：0:控制器未通信;1:控制器正常通信 kickStand* object 脚撑状态信息，若没有连接脚撑，该字段省略 type integer 脚撑类型 * 1:磁感应脚撑 * 2:读卡器脚撑 * 3:读卡器+磁感应脚撑 * 4:宏溥脚撑 kickModelID integer 脚撑型号ID（宏溥脚撑字段） kickStationID integer 脚撑站点ID（宏溥脚撑字段） kickCarportID integer 脚撑⻋位ID（宏溥脚撑字段） magState integer 磁传感器状态：0:不在位;1:在位（type = 2时忽略） rfState integer 读卡器状态（type = 1 时忽略） 小安科技 * 0:标签未检测到 * 1:标签读取正常 * 2:读卡器未连接 仅限内部使用 version string 读卡器固件版本号（type = 1 时忽略） cardID string 标签卡号（type = 1 时忽略） isHeadingProduct integer 产品类型: 0：⾮定向停⻋产品 1：定向停⻋产品 heading* object 定向停⻋产品响应消息体，若不是定向停⻋产品，该字段省略 
+
+===== PAGE 36 =====
+
+字段 类型 描述 headingAngle integer ⽅向⻆，单位：0.1° fixtype integer 定向停⻋校准状态类型 0:未校准状态/未定位 1:校准状态/纯惯导状态 2:2D-fix状态 3:3D-fix状态 4:GNSS条件下惯导状态 accHeading integer ⽅向因⼦ resetFixnum integer 惯导重载次数 agcCnt integer 天线增益参数 gpsSignals string 卫星信噪⽐参数阵列 tBeacon* object 蓝⽛道钉信息(系统参数isTBeaconEnable = 1时返回) tBeaconAddr string 蓝⽛道钉地址 tBeaconId string 蓝⽛道钉ID号 tBeaconSOC integer 蓝⽛道钉剩余电量百分⽐ realRssi integer 蓝⽛道钉信号强度 TbeaconVsn string 蓝⽛道钉版本号 camera* object 摄像头信息(系统参数cameraType不为0时返回) 小安科技 仅限内部使用 
+
+===== PAGE 37 =====
+
+字段 类型 描述 event integer 摄像头查询结果 * 0：摄像头检测不在停⻋点 * 1：摄像头检测在停⻋点 * 2：摄像头通信异常 * 3：摄像头内部异常 * 4：摄像头检测算法识别中 * 5：摄像头未触发拍照（包含上电初始化） version integer 摄像头版本号 errorCode integer 详⻅“摄像头错误码” fault bit16 摄像头故障信息 * bit0:摄像头状态 0正常/1故障 * bit1:电源状态 0正常/1异常 * bit2:镜头状态 0正常/1脏污 * bit3~7:未定义 * bit8:升级状态 0正常/1升级 * bit9~15:未定义 LabelType integer 识别效果最佳的图标类型 DetSimilar integer 识别图标的最⾼相似度 Angle90Res integer 90度停⻋检测结果: 0不在范围内/1在允许⻆度范围内 AngleDet integer 检测到的标志线⻆度(准确度不能保证,仅做参考),⻆度范围[-90~90]垂直⽅向为0度.检测 失败则返回255 NFC* object NFC刷卡信息(系统参数isNfcEnable = 1时返回) event integer NFC读卡器状态 * 0:NFC标签未检测到 * 1:NFC标签读取正常 * 2:NFC读卡器未连接 version integer NFC读卡器固件版本号，event为2，该字段省略 小安科技 cardID string 标签卡号，event为1才显⽰此字段 SHelmet* object 智能头盔信息(系统参数SHelmetMac不为空时返回) 仅限内部使用 
+
+===== PAGE 38 =====
+
+字段 类型 描述 event integer 智能头盔状态 * 0:已绑定，智能头盔未检测到佩戴 * 1:已绑定，智能头盔检测到佩戴 * 2:已绑定，未检测到智能头盔蓝⽛⼴播信号 * 3:未绑定智能头盔 mac string 智能头盔mac地址 state integer 智能头盔佩戴状态 * 0:未佩戴 * 1:已佩戴 soc integer 智能头盔电量 version string 智能头盔版本号 overload* object 超载检测信息(系统参数isOvldEnable不为空时返回) event integer 超载状态 * 0:未超载 * 1:已超载 ovldType integer 超载模块类型 * 0:不⽀持 * 1:⼩安减震称重⽅案 * 2:压⼒薄膜超载⽅案 * 3:控制器电机超载⽅案 * 4:控制器薄膜超载⽅案 electricEnergy float 中控统计的整⻋电能消耗值(从最后⼀次接收清除指令到现在)，单位:Wh helmetLockInfo* object 头盔锁信息(系统参数helmetType不为0时返回) helmetType integer 头盔锁类型，具体类型含义⻅头盔锁配置描述 helmetConnect integer 头盔锁连接情况，helmetType不为0时⽣效，表征当前是否检测到头盔锁连接 小安科技 YKTHelmetLock* object 智能头盔锁信息(系统参数helmetLockType = 17时返回) 仅限内部使用 
+
+===== PAGE 39 =====
+
+字段 类型 描述 manufacturer string ⼚商名称 model string 头盔锁型号 version string 设备版本号 lockID string 头盔锁ID号 helmetVoltage integer 头盔内置电池电压，单位：0.01V helmetSOC integer 头盔剩余电量百分⽐，单位：1% helmetMac string 头盔MAC地址（全0表⽰未绑定） lockState integer 头盔锁状态： * 0：⽆头盔锁状态数据 * 1：头盔锁上锁，头盔在位 * 2：头盔锁上锁，头盔不在位 * 3：头盔锁解锁，头盔在位 * 4：头盔锁解锁，头盔不在位 helmetState integer 头盔状态： * 0：头盔锁与头盔未配对绑定 * 1：头盔锁与头盔已绑定但⽆通信 * 2：不是绑定的头盔或品牌 * 3：未佩戴（绑定且正常通信） * 4：已佩戴（绑定且正常通信） lockFault integer 头盔锁故障信息 bit0: 预留 bit1: 头盔锁上锁故障 bit2: 头盔锁解锁故障 bit3~7: 预留 helmetFault integer 头盔故障信息 小安科技 bit0: 通讯故障1（头盔⼊篮 5S，没有头盔通讯数据） bit1: 预留 bit2: ⼚家故障（头盔和锁不是同⼀平台⼚家） 仅限内部使用 bit3: 头盔离线故障（头盔远离整⻋通讯距离超过 80s） bit4: 通讯故障2（头盔拿出篮 5S，没有头盔通讯数据） ，此故障会触发智能头盔降级为 普通头盔使⽤+ bit5~7: 预留 注：值 0 ⽆故障 1 有故障 Bit0，bit3，bit4，置1后与绑定头盔通讯成功清 0； helmetVersion string 头盔版本号 helmetSensors string 头盔传感器信号原始值(8bit⼆进制数字字符串) oneLineHelmet* object 智能头盔锁信息(系统参数helmetLockType = 27时返回) 
+
+===== PAGE 40 =====
+
+字段 类型 描述 lockVersion string 设备版本号 lockID string 头盔锁ID串号 lockFunc bit16 头盔锁功能 bit0：预留 bit1：0：⽆RFID头盔感应功能；1：有RFID头盔感应功能 bit2：0：⽆锁销位置检测功能；1：有锁销位置检测功能 bit3：0：⽆头盔在位感应功能；1：有头盔在位感应功能 bit4：0：⽆头盔佩戴感应功能；1：⽀持头盔佩戴感应功能 bit5~15预留 helmetVersion string 头盔版本号 helmetID string 当前锁绑定的头盔ID，全为 0 或 0xff 为⽆效ID helmetSOC uint8 头盔电池剩余电量，单位% helmetVoltage uint16 头盔电池电压，单位0.01V sw bit8 开关状态 bit0: 头盔锁逻辑状态 0:解锁 1:上锁 bit1: 头盔磁感应状态 0:⽆头盔 1:有头盔 bit2: 头盔锁锁销到位 0:解锁位置 1:上锁位置 bit3: bit4: bit5: 头盔佩戴状态 0:未佩戴 1:已佩戴 bit6: bit7: sw1 bit8 开关状态1 bit0: 头盔1#点位感应状态 0:⽆感应 1:有感应 bit1: 头盔2#点位感应状态 0:⽆感应 1:有感应 bit2: 头盔3#点位感应状态 0:⽆感应 1:有感应 bit3: 头盔4#点位感应状态 0:⽆感应 1:有感应 小安科技 bit4: 头盔5#点位感应状态 0:⽆感应 1:有感应 bit5: 头盔6#点位感应状态 0:⽆感应 1:有感应 bit6: 仅限内部使用 bit7: 头盔⼊框状态 0:未⼊框 1:已⼊框 lockFault bit8 故障信息 bit0: bit1: 头盔锁上锁故障 bit2: 头盔锁解锁故障 bit3~7: 预留 
+
+===== PAGE 41 =====
+
+字段 类型 描述 helmetFault bit8 故障信息 bit0: 通讯故障 1（头盔⼊篮 5S，没有头盔通讯数据） bit1: 预留 bit2: ⼚家故障（头盔和锁不是同⼀平台⼚家） bit3: 头盔离线故障（头盔远离整⻋通讯距离超过 80s） bit4: 通讯故障 2（头盔拿出篮 5S，没有头盔通讯数据） bit5~7: 预留 注：值 0 ⽆故障 1 有故障 Bit0，bit3，bit4，置 1 后与绑定头盔通讯成功清 0； saddlePointState integer 鞍座薄膜触点状态 bit0: 鞍座前触点开关状态 0:⽆压⼒ 1:有压⼒ bit1: 鞍座中触点开关状态 0:⽆压⼒ 1:有压⼒ 有可能鞍座⽆中触点 bit2: 鞍座后触点开关状态 0:⽆压⼒ 1:有压⼒ NOTE 标注“*”的字段：若设备不⽀持或当前状态不⽀持则不返回。 Table 10. 摄像头错误码 错误码 值 含义 DVR_ERROR_SUCCESS 0 成功 DVR_ERROR_CAMERA_CAPTURE_FAILED 1 拍照失败 DVR_ERROR_CHECK_FILEFAILED 10 拍照检测⽂件坏了 DVR_ERROR_CHECK_YELLOW 11 拍照检测失败1 DVR_ERROR_CHECK_WHITE 12 拍照检测失败2 DVR_ERROR_CHECK_DISTANCE 13 拍照检测距离1失败 DVR_ERROR_CHECK_DISTANCE2 14 拍照检测距离2失败 小安科技 DVR_ERROR_CHECK_POINTLOW 15 拍照检测点⽐较少 DVR_ERROR_IS_RUNING 100 运⾏中 仅限内部使用 Table 11. CELL lac integer local area code ci integer cell id rxl integer receive level dBm = rxl - 113 请求消息 
+
+===== PAGE 42 =====
+
+{ "c":34 } 响应消息 { "code": 0, "result": { "defend": 1, "acc": 0, "voltage": 0, "voltageMv": 240, "gsm": 31, "wheelLock": 0, "seatLock": 0, "isBeep": 1, "PosList": [ { "type": 1, "confidence": 100 "lat": 30.502937, "lng": 114.428894 }, { "type": 0, "confidence": 90 "lat": 30.502947, "lng": 114.428884 }, { "type": 2, "confidence": 80 "lat": 30.502938, "lng": 114.428884 } ], 小安科技 "gps": { "timestamp": 1548662181, "lat": 30.502937, 仅限内部使用 "lng": 114.428894, "speed": 0, "course": 64 } } } 5.26. 远程升级 (cmd: 35) 字段 类型 描述 
+
+===== PAGE 43 =====
+
+url string 升级的 URL 地址. 注意:不⽀持 HTTPS. crc integer 升级⽂件的CRC16-CCITT校验值 或者 字段 类型 描述 surl string 保护升级的URL地址. 注意:不⽀持 HTTPS. scrc integer 保护升级⽂件的CRC16-CCITT校验值 请求消息 { "c":35, "param": { "url":"http://cdn.server.xiaoan.com/app.bin", "crc":9097 } } 盒⼦发送的请求消息会在 URL 后携带版本信息和⾃⾝的 IMEI 号，如设备收到以上命令，将 会发送请求： GET http://upgrade.server.xiaoan.com/v1/upgrade?version=3.0.28&imei=865061234567890 NOTE url和surl的⽂件内容是不⼀致的,如果有safe后缀的必须⽤保护升级的⽅式。 5.27. 查询定制语⾳列表 (cmd:36) 返回已定制的语⾳列表ID，ID 参⻅表格。 字段 类型 描述 小安科技 audioType integer 语⾳类型，对应语⾳定制时下发的类型数值（默认为0，表⽰没有批量定制语⾳） aud Array integer JSON数组，语⾳id 仅限内部使用 crc Array integer JSON数组，各个语⾳⽂件CRC16-CCITT校验值 url string 全量语⾳定制时语⾳⽂件链接，定制成功后更新并保存 请求消息 { "c":36 } 响应消息 
+
+===== PAGE 44 =====
+
+{ "code": 0, "result": { "audioType":128, "aud": [1, 2, 3], "crc":[1452,5824,57824], "url": "http://download.xiaoantech.com/default_audio.bin" } } 5.28. 查询电池设备内部参数(cmd:37) 字段 类型 描述 mode integer ⼯作模式：[0 1 2] 默认值 0 必须 gpstime integer 在 mode=[0 1]时 GPS 上报周期[秒] 可选 sleeptime integer 在 mode=[2]时设备⼀个周期内睡眠时⻓[秒] 可选 awaketime integer 在 mode=[2]时设备⼀个周期内唤醒时⻓[秒] 可选 mode 0:正常模式，设备将建⽴ TCP ⻓连接，每 150s 发送⼀个⼼跳包进⾏保活，每⼀ 个 gpstime 周期会发送⼀个 CMD_STATUS_GPS 或者 CMD_STATUS_CELL 数据包，在设 置设备为[mode 0]时，gpstime 将默认为 30，若有 gpstime 参 数，则更新 gpstime。其中 gpstime 设置范围为[5~600]。 mode 1：省电模式，设备将建⽴ TCP ⻓连接，每 150s 发送⼀个⼼跳包进⾏保活，设备 GPS 常关，在获取时打开 GPS，每 ⼀个 gpstime 周期会发送⼀个 CMD_STATUS_GPS 或 者 CMD_STATUS_CELL 数据包，在设置设备为[mode 1]时，gpstime 将默认为 600，若 有 gpstime 参数，则更新 gpstime。其中 gpstime 设置范围为[300~3600]。 mode 2 : 睡眠模式，设备将建⽴ TCP 短期连接，⽆⼼跳包，状态包为采⽤“唤醒→连接 →登录→发送⼀个数据包→等待睡眠 →进⼊睡眠”的循环机制，在睡眠状态下 TCP 断连， 在设备登录后⾄ TCP 断连期间接收控制命令。在设置设备为[mode 2] 时，sleeptime 将 默认为 3hour，awaketime 将默认为 3min，若有 sleeptime 或者 awakesleep 参数，则更新 sleeptime 或者 awaketime 参数。其中 awaketime 设置范围为[120~300]，sleeptime 设置范围为[180~36000] 请求消息 小安科技 { "c":37 } 仅限内部使用 响应消息 
+
+===== PAGE 45 =====
+
+{ "code": 0, "result": { "mode": 1, "gpstime": 0, "sleeptime": 500, "awaketime":150 } } 5.29. 设置电池设备内部参数(cmd:38) 字段 类型 描述 mode integer ⼯作模式：[0 2] 默认值 0 必须 gpstime integer GPS 上报周期[秒] 可选 bmstime integer BMS 上报周期[秒] 可选 mode 0:正常模式, 在设 置设备为[mode 0]时，gpstime 将默认为 30，若有 gpstime 参数，则更新 gpstime。其中 gpstime 设置范围为[5~3600], bmstime 同gpstime。 mode 2 : 睡眠模式，在设置设备为[mode 2]时，sleeptime 将 默认为 2hour，若有 sleeptime 参数，则更新。其中 sleeptime 设置范围为[120~36000], bmstime 同gpstime。 请求消息 { "c":38, "param": { "mode":1 } } 响应消息 小安科技 { "code": 0 仅限内部使用 } 5.30. 获取电池设备状态信息(cmd:39) 字段 类型 描述 voltageMv integer 电压，单位：毫伏 gsm integer GSM 信号强度 mode integer 设备⼯作状态 
+
+===== PAGE 46 =====
+
+gps object GPS 消息体，若未定位，该字段省略 timestamp integer GPS 时间戳 hdop float ⽔平定位精度因⼦ lat float 纬度，WGS84坐标系 lng float 经度，WGS84坐标系 speed integer 速度，单位：km/h course float ⽅向，单位：° cell object CELL 消息体，若 GPS 已定位，该字段省略 mcc integer mnc integer cells array Table 12. cells 字段 类型 描述 lac number ci number rxl number dBm = rxl - 113 请求消息 { "c":39 } 小安科技 响应消息 仅限内部使用 
+
+===== PAGE 47 =====
+
+{ "code": 0, "result": { "voltageMv": 45000, "gsm": 23, "mode": 0, "gps": { "timestamp": 1548662181, "lat": 30.502937, "lng": 114.428894, "speed": 0, "course": 64 }, "cell": { "mcc": 460, "mnc": 0, "cells": [ { "lac": 28734, "ci": 44603, "rxl": 56 }, { "lac": 28734, "ci": 54186, "rxl": 40 }, { "lac": 28734, "ci": 44601, "rxl": 39 }, { "lac": 28734, "ci": 54602, "rxl": 36 }, { "lac": 28712, 小安科技 "ci": 232, "rxl": 22 } 仅限内部使用 ] } } } 5.31. 开关电池仓锁(cmd:40) 字段 类型 必选 描述 sw integer 必选 开关鞍座锁[0,1] 
+
+===== PAGE 48 =====
+
+idx integer 可选 语⾳idx, 可选 如果⽆该字段，成功后不播放语⾳ 如果有该字段，成功后播放语⾳idx: idx 如果不⽀持，视为⽆该字段 volume integer 可选 语⾳⾳量<1,100>, 跟随idx可选 如果⽆该字段，默认100 url string 可选 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) crc integer 可选 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT type string 可选 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 isHalfUnlock integer 可选 是否半开电池仓锁，操作后保持常开<运维操作> NOTE sw：1为关锁，0为开锁 如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc. NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 请求消息 { "c":40, "param": { "sw":1, "idx":14 } } 响应消息 小安科技 { "code":0 仅限内部使用 } 5.32. 获取BMS实时数据(cmd:41) 字段 类型 描述 SN string BMS的SN号 manufacturer string BMS的⼚商名称 hardware integer BMS硬件版本号 
+
+===== PAGE 49 =====
+
+software integer BMS软件版本号 capacity integer 电池总容量[mAh] remain integer 电池剩余电量[mAh] health integer 电池健康状态[%](即SOH) temperature integer 电池温度[℃] cycle integer 电池循环次数 MOSTemp integer MOS温度 [0.1℃] MOSState integer BMS MOS状态: 0x00: ⽆此功能 0x01: 充电状态 0x02: 放电状态 0x03: 存储状态 maxVoltage integer 单体电池最⼤电压[0.1V],如⽆, 默认0x00 minVoltage integer 单体电池最⼩电压[0.1V],如⽆, 默认0x00 SOC integer 电池相对剩余容量百分⽐[%] voltage integer 总实时电压[mV] current integer 总实时电流[0.1A] (+:放电电流 -:充电电流) 如定义不同, 做定向转换 timestamp integer 数据时间戳[秒] fault integer BIT16故障位 小安科技 HyBms object 氢燃料电池相关参数，当 bmsType为氢燃料电池类型 时⽣效，否则不显⽰ 仅限内部使用 
+
+===== PAGE 50 =====
+
+Hy_voltage integer 燃料电池电压 单位：0.1V Hy_current integer 燃料电池输出电流 单位： 0.1A(放电为正值) Hy_Temperature integer 燃料电池温度 单位：0.1摄⽒ 度(轻绿科技显⽰) Hy_Temperature1 integer 燃料电池温度1 单位：0.1摄⽒ 度(氢航科技显⽰) Hy_Temperature2 integer 燃料电池温度2 单位：0.1摄⽒ 度(氢航科技显⽰) Hy_TotalTime integer 燃料电池累计运⾏时间 单位： 0.1h Hy_RemainWh integer 燃料电池可发电量 单位：Wh Hy_EnvTempture integer 环境温度(uint16)单位:0.1摄 ⽒度(盛世氢能) Hy_SOC integer 剩余发电量百分⽐ Hy_EleCtrSysOutCurr uint8 电控输出电流,单位:0.1A(盛世 氢能) HyCylinderType integer 氢⽓瓶类型 0：⽓态储⽓罐 1：固态储⽓罐 HyCylinderPress integer 氢⽓瓶压⼒ 单位：KPa Fan_speed1 integer ⻛扇转速1(氢航科技显⽰) Fan_speed2 integer ⻛扇转速2(氢航科技显⽰) Hy_Concentration integer 氢浓度 单位：1ppm(氢航科 技显⽰) 小安科技 Film_Heater_Temp integer 薄膜加热⽚温度 单位：1℃ Li_voltage integer 锂电池电压 单位：0.1V 仅限内部使用 Li_current integer 锂电池输出电流 单位： 0.1A(放电为正值) Li_Temperature integer 锂电池温度 单位：0.1摄⽒度 Li_Cycles integer 锂电池循环次数 Li_SOC integer 锂电池剩余电量百分⽐ Li_remainCapacity integer 电池剩余容量 单位： Li_cellVoltageMax mAh 
+
+===== PAGE 51 =====
+
+integer 单体电池最⼤电压 单位mV Li_cellVoltageMin integer 单体电池最⼩电压 单位mV Li_cellVoltageDIF integer 单体电压压差 单位mV Hy_EleCtrSysOutVolt uint16 电控输出电压单 Hy_fault 位:0.1V(盛世氢能) integer BIT0: 需更换⽓瓶 Hy_fault BIT16 BIT1: ⽓瓶过压 BIT2: ⽓瓶泄露 BIT3: 燃料电池电堆过温 BIT4~BIT15: 预留 故障位: 0为正常，1为故障(氢绿科 技) BIT0: 保留 Li_fault integer BIT0: 电池过温 BIT1: ⽓瓶过压 BIT1: 短路 BIT2: 保留 BIT2: 放电过流 BIT3: 燃料电池电堆过温 BIT3: 充电过流 BIT4: ⻛扇故障 BIT4: 总电压⽋压 BIT5~BIT15: 预留 故障 BIT5: 总电压过压 位: 0为正常，1为故障(盛 BIT6: 单节电池⽋压 世氢能) BIT7: 单节电池过压 BIT8: 前端采集错误 BIT9: 放电低温 BIT10: 充电低温 BIT11: 放电过温 BIT12~BIT15: 预留 故障 位: 0为正常，1为故障 小安科技 Hy_reserve uint16 保留(盛世氢能) Li_State integer 0x01: 充电状态 DC_voltage integer 仅限内部使用 0x02: 放电状态 0x03: 储藏状态 DC电压单位：0.1V(氢航科技 DC_current integer DC电流单位：0.1A(氢航科技 显⽰) 显⽰) HyActivationState integer 活化状态 1为正在活化， softwareVer 0为活化停⽌(氢航科技显 ⽰) Table 13. 故障位(如⽆, 默认0x0000) 
+
+===== PAGE 52 =====
+
+15 14 13 12 11 10 9 8 7 6 5 4 3 2 1 0 - MOS 环 满 放 充 放 采 单 单 过 ⽋ 充 放 短 充 ⾼温 境 充 电 电 电 集 电 电 压 压 电 电 路 电 保护 ⾼ 保 过 低 低 错 池 池 过 过 过 温 护 温 温 温 误 过 ⽋ 流 流 温 保 压 压 护 请求消息 { "c":41 } 响应消息 { "code": 0, "result": { "remain": 0, "health": 0, "temperature": 0 "cycle":0 "MOSTemp":0 "MOSState":0 "maxVoltage":0 "minVoltage":0 "SOC":0 "voltage":0 "current":0 "timestamp":0 "fault":0 } } 小安科技 5.33. 获取BMS固定数据(cmd:42) 字段 类型 描述 仅限内部使用 manufacturer string BMS的⼚商名称 model string BMS的型号名称 hardware integer BMS硬件版本号 software integer BMS软件版本号 SN string BMS的SN号 HyBms object 氢能源电池时回复此对象 
+
+===== PAGE 53 =====
+
+HyMaxRemainWh integer 满瓶氢⽓产⽣最⼤电能，单位Wh HyMinRemainWh integer 氢电池启动运⾏最⼩电能，单位Wh HyWorkTemp integer 氢电池⼯作温度，单位℃ HyWorkMaxTemp integer 氢电池报警温度，单位℃ HyDCLimitCurrent integer DC限制电流，单位A HyContentMax integer 氢浓度报警值，单位PPM Function BIT8 *Bit0：高温降功率 *Bit1：低压降功率 *Bit2-bit7：预留;bit位功能开关：0关闭，1打开 capacity integer 电池总容量[mAH] cycle integer 电池循环次数（兼容性考虑，保留） 请求消息 { "c":42 } 响应消息 小安科技 仅限内部使用 
+
+===== PAGE 54 =====
+
+//非氢能源电池 { "manufacturer": "", "model": "", "hardware": 0, "software": 0, "capacity": 0, "cycle": 0 } //氢能源电池 { "manufacturer": "", "model": "", "hardware": 0, "software": 0, "HyBms": { "protocolVer": 0, "HyMaxRemainWh": 0, "HyMinRemainWh": 0, "HyWorkTemp": 0, "HyWorkMaxTemp": 0, "HyDCLimitCurrent": 0, "HyContentMax": 0 }, "capacity": 0, "cycle": 0 } 5.34. 设置BMS参数(cmd:43) 字段 类型 描述 chargeEnable integer 充电使能, 0:默认,BMS⾃动控制, 1: 充电使能, 2: 强制充电失能 dischargeEnable integer 放电使能,0:默认,BMS⾃动控制, 1: 放电使能, 2: 强制放电失能 小安科技 waterCheckEnable integer 进⽔保护使能, 0: 默认, BMS⾃动 控制, 1: 关闭进⽔检测, 2: 使能进 ⽔检测 仅限内部使用 sleepEnable integer 休眠使能, 0: 默认,BMS⾃动控制, 1: 保护板不允许休眠, 2: 保护板 允许休眠 HyBms object 氢燃料电池相关参数，当 bmsType为氢燃料电池类型时⽣ 效，否则不显⽰ 
+
+===== PAGE 55 =====
+
+HyBmsStorageMode integer 氢燃料电池低功耗存储模式开 关，0：正常⼯作模式，1：低功 耗存储模式 HyControl integer 0:关闭 1:条件启动(需符合氢燃料电池⼯ 作参数) 2:强制启动(忽视氢燃料电池⼯作 参数) (盛世氢能源：0:关闭燃料堆 1:骑 ⾏开启氢堆 2:充电开启氢堆 3:防 盗电机抱死开启氢堆) timeout integer 氢燃料堆开关控制超时时间（超 时⾃动停⽌），单位：秒 HychangeTank integer 换瓶标志：1换瓶，其他返回参 数错误 HyopenCharge integer 准备开启充电指令：1开启充 电，其他返回参数错误 HyEnergyWeight integer 中控氢罐总容量下发，单位： 克，范围:1-10000，其他返回参 数错误 HyResetType integer 氢故障复位标志，0 ：故障复 位，1：定时复位，其他返回参 数错误 HyActivationSwtich integer 氢航，活化状态控制，0:停⽌活 化，1：开启活化，活化过程中 有⼈启动⻋辆则进⾏中断活化 HyActivationTime integer 氢航活化间隔时间设置，单位： 秒 小安科技 HySetSOCValue integer 氢航设置SOC值，单位：百分⽐ workParam array 氢燃料电池各状态下的⼯作参数 仅限内部使用 
+
+===== PAGE 56 =====
+
+condition integer ⼯作参数状态条件：0：默认静 ⽌状态⼯作参数，1：骑⾏状态 ⼯作参数（如设置后，中控会根 据⻋辆静⽌或骑⾏状态⾃动下发 不同的⼯作参数） HyEnableTempMin integer 氢燃料电池允许启动最低温度， 单位：℃ HyEnableTempMax integer 氢燃料电池允许启 HyEnableTime 动最⾼温度，单 位：℃ integer 氢燃料电池允许启动开始时 HyDisableTime integer 间，单位：0.1h（24⼩时 制），如8.5含义为北京时间8 时30分 氢燃料电池允许启动结束时 HyMinRemainWh integer 氢燃料电池允许启动剩余最⼩电 间，单位：0.1h（24⼩时 能，单位：Wh 制），如22.5含义为北京时间 22时30分 LiMinSOC integer 锂电池最低SOC LiMaxSOC integer 锂电池最⾼SOC function integer Table 14. HyBms function BIT位功能配置开关 7 6 5 4 3 2 1 0 预留 请求中参数均为可选项，如不设置则中控根据当前值下发； NOTE 请求不带参数时，设备也返回内部参数； 小安科技 请求消息 仅限内部使用 
+
+===== PAGE 57 =====
+
+{ "cmd": { "c":43, "param": { "chargeEnable":1, "dischargeEnable":1, "waterCheckEnable":1, "sleepEnable":1 "HyActivationSwtich":1 "HyActivationTime":180 "HySetSOCValue": 66 } } } 响应消息 小安科技 仅限内部使用 
+
+===== PAGE 58 =====
+
+{ "code":0, "result": { "chargeEnable":1, "dischargeEnable":1, "waterCheckEnable":1, "sleepEnable":1, "HyBms": { "HyBmsStorageMode": 0, "HyControl": 0, "timeout": 0, "HyActivationSwtich": 1, "HyActivationTime": 88, "HySetSOCValue": 66, "workParam": [ { "condition": 0, "HyEnableTempMin": 0, "HyEnableTempMax": 0, "HyEnableTime": 0, "HyDisableTime": 0, "HyMinRemainWh": 0, "LiMinSOC": 0, "LiMaxSOC": 0, "function": 0, }, { "condition": 1, "HyEnableTempMin": 0, "HyEnableTempMax": 0, "HyEnableTime": 0, "HyDisableTime": 0, "HyMinRemainWh": 0, "LiMinSOC": 0, "LiMaxSOC": 0, "function": 0, } ] } } 小安科技 } 仅限内部使用 5.35. 获取控制器数据(cmd:44) 字段 类型 描述 protocolVer integer 协议版本号 manufacturer integer ⼚商代码 type integer 型号，各⼚商⾃⾏定义 version integer 软件版本号，各⼚商⾃⾏定义 voltage integer 电池电压值[mV] 
+
+===== PAGE 59 =====
+
+current integer 电池电流值[mA] pulse integer 轮动⼀圈耗时 [ms] speed integer 速度 [km/h] fault integer 故障信息 function integer 功能开关 ratio integer 助⼒⽐ limitSpeed integer 限速百分⽐ [%] voltageLimit integer 保护电压值[mV] currentLimit integer 限流[mA] timestamp integer 当前数据时间戳 请求消息 { "c":44 } 响应消息 { "code": 0, "result": { "type": 0, "voltage": 0, "current": 0, "pulse": 0, "speed": 80, "voltageLimit": 4100, 小安科技 "currentLimit": 13000, "timestamp": 0 } 仅限内部使用 } 5.36. 设置控制器限速(cmd:45) 字段 类型 描述 speed integer 限速 [%] 请求消息 
+
+===== PAGE 60 =====
+
+{ "c":45, "param": { "speed":40 } } 响应消息 { "code": 0 } 5.37. 设置控制器⽋压值(cmd:46) 字段 类型 描述 voltage integer 保护电压值[mV] 请求消息 { "c":46, "param": { "voltage":4500 } } 响应消息 { "code": 0 } 小安科技 5.38. 设置控制器限流值(cmd:47) 字段 类型 描述 仅限内部使用 current integer 限流值[mA] 请求消息 { "c":47, "param": { "current":3000 } } 
+
+===== PAGE 61 =====
+
+响应消息 { "code": 0 } 5.39. 设置控制器缓启动(cmd:48) 字段 类型 描述 sw integer 1:缓启动 0:快启动 请求消息 { "c":48, "param": { "sw":1 } } 响应消息 { "code": 0 } 5.40. 设置蓝⽛参数(cmd:49) 字段 类型 描述 token integer 蓝⽛通信的token(u32)，可单独配置，若不配置，可以忽略 name string 蓝⽛名称，最⼤⻓度14字节（如超出则应当返回配置错误），可单独配置，若不配置，可以忽略 小安科技 { "c":49, "param": 仅限内部使用 { "token":168428805, "name":"xiaoan" } } 或 
+
+===== PAGE 62 =====
+
+{ "c":49, "param": { "name":"xiaoan" } } 或 { "c":49 } 响应消息 { "code":0, "result": { "token":168428805, "name":"xiaoan" } } token和蓝⽛通信的操作鉴权信息保持⼀致。 NOTE 如果只是查询蓝⽛token和名称，那么可以不需要param。 5.41. 更新内置围栏数据(cmd:50) Table 15. 请求消息 字段 类型 描述 url string 围栏⽂件下载链接 crc integer 围栏⽂件的CRC16-CCITT 小安科技 isFenceEnable integer 围栏是否使能 0:禁⽌ 1:使能 默认:不使能 仅限内部使用 请求消息 { "c":50, "param": { "url":"http://upgrade.xiaoantech.com/fence", "crc":11356, "isFenceEnable":1, }, } 
+
+===== PAGE 63 =====
+
+盒⼦发送的请求消息会在 URL 后携带当前围栏版本信息和⾃⾝的 IMEI 号，如设备收到以上命令，将 会发送请求： GET http://upgrade.xiaoantech.com/fence?version=3.0.28&imei=865067021234567 设备在所有字段判定均OK后, 设备将断定围栏需要更新, 先进⾏围栏失能以禁⽌当前围栏⽣效, 然后通过http 下载新的围栏数据, 下载成功后以isFenceEnable字段为准进⾏围栏禁⽌/使能。 NOTE 例如当更新围栏时并使能了围栏, 如果下发命令并收到回复为成功, 过数秒钟后如果上报围栏使能状态为使能 了, 即围栏更新成功,否则为围栏更新失败。 Table 16. 围栏⽂件数据格式 字段 类型 描述 signature uint8[10] 固定为: [0x58,0x69,0x61,0x6f,0x61,0x6e,0x54,0x65,0x63,0x68] version uint32 围栏版本号 fenceNum uint8 围栏个数 范围:[1-16] polyHeader POLY_HEADER[16] 16个围栏的数据信息说明 polyPoints POLY_POINT[N] 依照围栏顺序, 依照顺时针顺序的GPS坐标点 Table 17. POLY_HEADER 字段 类型 描述 mode uint8 0:服务区围栏 1:禁⾏区围栏 nodeNum uint16 围栏坐标点数 reserve uint32 预留 Table 18. POLY_POINT longitude float GPS经度 小安科技 latitude float GPS纬度 围栏⽂件内容参考: 仅限内部使用 
+
+===== PAGE 64 =====
+
+5869 616f 616e 5465 6368 0403 0201 0200 0400 7b2e 38f0 0104 009b 2e38 f000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 002b d9e4 425f 18f4 415c dae4 4216 18f4 4150 dae4 42c8 16f4 4123 d9e4 42d9 16f4 411b dae4 424e 1bf4 41ef dae4 4205 1bf4 41e0 dae4 4272 18f4 412a dae4 42b8 18f4 41 IMPORTANT 围栏⽂件数据均为#⼩端格式# 5.42. 设置喇叭是否为beep(cmd:51) 字段 类型 描述 isBeep integer 开关： * 0：语⾳模式 * 1：静⾳模式 请求消息 { "c":51, "param": { "isBeep":1 } } 响应消息 { "code":0 } 小安科技 5.43. 设置设备是否为摩托⻋模式(cmd:54) 仅限内部使用 字段 类型 描述 isMotor integer 请求消息 
+
+===== PAGE 65 =====
+
+{ "c":54, "param": { "isMotor":0 } } 响应消息 { "code":0 } NOTE 切换为摩托⻋版本后,设备将市场处于休眠模式,想要切回去最好辅佐上短信唤醒机制 5.44. 蓝⽛远程升级(cmd:55) 请求消息 { "c":55, "param": { "url":"http://upgrade.server.xiaoan.com/v1/bleupgrade" } } 盒⼦发送的请求消息会在 URL 后携带蓝⽛版本信息, 如设备收到以上命令，将 会发送请求： GET http://upgrade.server.xiaoan.com/v1/bleupgrade?version=2.0.0 5.45. 开关控制器⼤灯(cmd:56) 字段 类型 描述 小安科技 sw integer 1:打开 0:关闭 仅限内部使用 NOTE 回应⽆消息体 请求消息 { "c":56, "param": { "sw":1 } } 
+
+===== PAGE 66 =====
+
+响应消息 { "code": 0 } 5.46. 整套语⾳定制(cmd:57) Table 19. 批量定制语⾳参数 字段 类型 描述 url string get请求URL 当该参数为空字符串或者缺省时，表⽰删除批量定制语⾳恢复系统默认语⾳ idx Array integer JSON数组 语⾳id type integer 语⾳类型 crc integer 语⾳⽂件CRC16-CCITT校验值 NOTE "type"参数和指令Json.34返回的"audioType"以及Json.36返回的"audioType"是同步的. 请求消息 .批量定制语⾳指令⽰例 { "c":57, "param": { "url":"http://download.xiaoantech.com/default_audio.bin", "idx":[1,2,3,6,12], "type":6, "crc":121 } } 删除批量定制语⾳指令⽰例 小安科技 { "c":57, "param": 仅限内部使用 { "url":"" } } 盒⼦会在接收到命令之后将会通过http发送以下get请求: GET http://download.xiaoantech.com/default_audio.amr 
+
+===== PAGE 67 =====
+
+然后根据idx内容将语⾳⽂件依次拆分成[1.amr 2.amr 3.amr 6.amr 12.amr],即成功定制1,2,3,6,12的语⾳, NOTE 定制成功后会通过 BIN.52或BIN.72 通知服务器定制type语⾳成功. 可以通过 JSON.C36 查询批量语⾳定制状态. 盒⼦拆分语⾳⽂件是根据amr标准格式解析的,在下发的整套语⾳⽂件⾥,各个语⾳⽂件应当是依次⽆缝衔接 NOTE 的。 整套语⾳定制会清除掉之前已经定制的定制语⾳。 5.47. ⽣产获取设备状态信息 (cmd: 59) Table 20. 返回消息 字段 类型 描述 ⽀持 版本 defend integer 防盗开关状态： 0：关闭 1：打开 ALL acc integer 电⻔开关：0 关； 1 开 ALL accSetting integer 电⻔软件状态：0 关； 1 开 ALL accCar integer 电⻔硬件状态：0 关； 1 开 ALL cutPower integer 断动⼒软件状态：0 关； 1 开 ALL cutPowerCar integer 断动⼒硬件状态：0 关； 1 开 ALL voltageMv integer 电压，单位：毫伏 ALL gsm integer GSM 信号强度 ALL wheelLock integer 后轮锁开关状态： 0：未上锁 1：已上锁 seatLock integer 后座锁开关状态： 0：未上锁 1：已上锁 batteryLock integer 电池锁开关状态： 0：未上锁 1：已上锁 helmetLock integer 头盔锁开关状态： 0：未上锁 1：已上锁 小安科技 helmetReact integer 头盔在位感应状态： 0：不在位 1：在位 helmet6Lock integer 六芯头盔锁上锁状态： 0：未上锁 1：已上锁 仅限内部使用 helmet6React integer 六芯头盔在位状态： 0：未上锁 1：已上锁 wireLock integer 钢丝锁开关状态： 0：未上锁 1：已上锁 gps object GPS 消息体，若未定位，该字段省略 ALL 
+
+===== PAGE 68 =====
+
+timestamp integer GPS 时间戳 lat integer 纬度 lng integer 经度 gpsState integer ⾼精度系数(0 = FIX not valid; 1 = GPS FIX; 2 = DGPS; 3 = invalid 千寻 PPS; 4 = RTK FIX;5 = RTL FLOAT; 6 = Estimating) SDK altitude double 海拔 千寻 SDK speed integer 速度 course integer ⽅向 gpsFixed* object GPS 辅助定位结果，若不满⾜辅助定位条件，则⽆该字段返回 credibility integer 可信度 beaconType integer 信标类型 lat integer 纬度 lng integer 经度 RFID object RFID响应消息体，若没有连接RFID读卡器，该字段省略 ALL event integer RFID还⻋事件 0:RFID标签未检测到 1:RFID标签读取正常 2:RFID已通电，RFID读卡模块⽆通信 3:RFID模块未供电 4:RFID通信正常,但内部故障 5:识别到标签，但加密规则不匹配 255:其他错误 version string RFID读卡器固件版本号，event为2，该字段省略 cardID string 标签卡号，event为1才显⽰此字段 小安科技 bmsComm integer BMS通信状态：0:BMS未通信;1:BMS正常通信 etcComm integer 控制器通信状态：0:控制器未通信;1:控制器正常通信 仅限内部使用 config object 设备版本信息 ALL devName string 产品型号 devVsn string 应⽤程序版本号 devType integer 设备类型 coreVersion string 内核版本 camera* object 摄像头信息(系统参数cameraType不为0时返回) ALL 
+
+===== PAGE 69 =====
+
+event integer 摄像头查询结果 * 0：摄像头检测不在停⻋点 * 1：摄像头检测在停⻋点 * 2：摄像头通信异常 * 3：摄像头内部异常 * 4：摄像头检测算法识别中 * 5：摄像头未触发拍照（包含上电初始化） version integer 摄像头版本号 errorCode integer 详⻅“摄像头错误码” fault bit16 摄像头故障信息 * bit0:摄像头状态 0正常/1故障 * bit1:电源状态 0正常/1异常 * bit2:镜头状态 0正常/1脏污 * bit3~7:未定义 * bit8:升级状态 0正常/1升级 * bit9~15:未定义 LabelType integer 识别效果最佳的图标类型 DetSimilar integer 识别图标的最⾼相似度 Angle90Res integer 90度停⻋检测结果: 0不在范围内/1在允许⻆度范围内 AngleDet integer 检测到的标志线⻆度(准确度不能保证,仅做参考),⻆度范围[-90~90]垂 直⽅向为0度.检测失败则返回255 kickStand* object 脚撑状态信息，若没有连接脚撑，该字段省略 ALL type integer 脚撑类型 * 1:磁感应脚撑 * 2:读卡器脚撑 * 3:读卡器+磁感应脚撑 * 4:宏溥脚撑 kickModelID integer 脚撑型号ID（宏溥脚撑字段） 小安科技 kickStationID integer 脚撑站点ID（宏溥脚撑字段） kickCarportID integer 脚撑⻋位ID（宏溥脚撑字段） 仅限内部使用 magState integer 磁传感器状态：0:不在位;1:在位（type = 2时忽略） rfState integer 读卡器状态（type = 1 时忽略） * 0:标签未检测到 * 1:标签读取正常 * 2:读卡器未连接 version string 读卡器固件版本号（type = 1 时忽略） cardID string 标签卡号（type = 1 时忽略） overload* object 超载检测信息(系统参数isOverloadEnable不为空时返回) 
+
+===== PAGE 70 =====
+
+event integer 超载状态 * 0:未超载 * 1:已超载 ovldType integer 超载模块类型 * 0:不⽀持 * 1:⼩安减震称重⽅案 * 2:压⼒薄膜超载⽅案 * 3:控制器电机超载⽅案 * 4:控制器薄膜超载⽅案 userWeight integer 当前⽤⼾重量，单位kg damperPressure integer 当前减震压⼒，单位kg bikeWeight integer ⻋⾝⾃重，单位kg bikeFactor integer ⻋型系数 rawADC integer 超载模块原始值 version string 超载检测模块版本号 electricEnergy float 中控统计的整⻋电能消耗值(从最后⼀次接收清除指令到现在)，单 位:Wh oneLineHelmet* object 智能头盔锁信息(系统参数helmetLockType = 27时返回) 小安科技 仅限内部使用 
+
+===== PAGE 71 =====
+
+lockVersion string 设备版本号 lockID string 头盔锁ID串号 lockFunc bit16 头盔锁功能 * bit0：预留 * bit1：0：⽆RFID头盔感应功能；1：有RFID头盔感应功能 * bit2：0：⽆锁销位置检测功能；1：有锁销位置检测功能 * bit3：0：⽆头盔在位感应功能；1：有头盔在位感应功能 * bit4：0：⽆头盔佩戴感应功能；1：⽀持头盔佩戴感应功能 * bit5~15预留 helmetVersion string 头盔版本号 helmetID string 当前锁绑定的头盔ID，全为 0 或 0xff 为⽆效ID helmetSOC uint8 头盔电池剩余电量，单位% helmetVoltage uint16 头盔电池电压，单位0.01V sw bit8 开关状态 * bit0: 头盔锁逻辑状态 0:解锁 1:上锁 * bit1: 头盔磁感应状态 0:⽆头盔 1:有头盔 * bit2: 头盔锁锁销到位 0:解锁位置 1:上锁位置 * bit3: * bit4: * bit5: 头盔佩戴状态 0:未佩戴 1:已佩戴 * bit6: * bit7: sw1 bit8 开关状态1 * bit0: 头盔1#点位感应状态 0:⽆感应 1:有感应 * bit1: 头盔2#点位感应状态 0:⽆感应 1:有感应 * bit2: 头盔3#点位感应状态 0:⽆感应 1:有感应 * bit3: 头盔4#点位感应状态 0:⽆感应 1:有感应 * bit4: 头盔5#点位感应状态 0:⽆感应 1:有感应 * bit5: 头盔6#点位感应状态 0:⽆感应 1:有感应 小安科技 * bit6: * bit7: 头盔⼊框状态 0:未⼊框 1:已⼊框 仅限内部使用 lockFault bit8 故障信息 * bit0: * bit1: 头盔锁上锁故障 * bit2: 头盔锁解锁故障 * bit3~7: 预留 
+
+===== PAGE 72 =====
+
+helmetFault bit8 故障信息 * bit0: 通讯故障 1（头盔⼊篮 5S，没有头盔通讯数据） * bit1: 预留 * bit2: ⼚家故障（头盔和锁不是同⼀平台⼚家） * bit3: 头盔离线故障（头盔远离整⻋通讯距离超过 80s） * bit4: 通讯故障 2（头盔拿出篮 5S，没有头盔通讯数据） * bit5~7: 预留 * 注：值 0 ⽆故障 1 有故障 * Bit0，bit3，bit4，置 1 后与绑定头盔通讯成功清 0； batteryMate* object 电池伴侣信息 mac string 电池伴侣蓝⽛mac地址，正序显⽰ name string 电池伴侣蓝⽛名称 softwareVersion integer 软件版本 hardwareVersion integer 硬件版本 soc integer 剩余电量百分⽐ timestamp integer 信息时间戳 请求消息 { "c":59 } 响应消息 { "code": 0, "result": { 小安科技 "voltageMv": 0, "gsm": 31 } } 仅限内部使用 5.48. 部署城市电⼦围栏(cmd:60) 字段 类型 描述 version integer 新固件的版本 crc integer 新固件⽂件crc16校验码 url string 新固件在线升级URL 
+
+===== PAGE 73 =====
+
+NOTE 回应⽆消息体 请求消息 { "c":60, "param": { "crc":123456, "url":"http://server.xiaoan.com/app.bin", "version":524 } } 响应消息 { "code":0 } 注意 NOTE 盒⼦发送的请求消息会在url后⾯⾃动加上围栏版本信息和imei号,例如上述请求盒⼦会执⾏以下请求: GET http://server.xiaoan.com?version=1.0.0.1&imei=865061234567890 5.49. 永安⾏蓝⽛参数配置(cmd:61) 字段 类型 描述 MerchantCode integer 商⼾号 userID string 32位⽤⼾序列号字符串 NOTE 回应⽆消息体 小安科技 请求消息 仅限内部使用 { "c":61, "param": { "merchantCode":566, "userID":"112233445566778899aa112233445566" } } 响应消息 
+
+===== PAGE 74 =====
+
+{ "code":0 } 5.50. 永安⾏蓝⽛参数获取(cmd:62) 字段 类型 描述 MerchantCode integer 商⼾号 userID string 32位⽤⼾序列号字符串 NOTE 请求消息⽆消息体 响应消息 { "code": 0, "tm": 1526719051, "result": { "userID": "5249e95d5ee45272a5a0ef16f3c3ecd8", "MerchantCode": 566 } } 5.51. 获取蜜蜂出⾏控制器信息(cmd:63) 请求消息⽆消息体 Table 21. 响应消息 字段 类型 描述 hall_cnt integer 500ms 内电机转过的霍尔个数 current integer 当前控制器电流值 小安科技 voltage integer 当前电池电压值 status1 integer 仅限内部使用 status2 integer Table 22. status1→uint8 bit7 bit6 bit5 bit4 bit3 bit2 bit1 bit0 ⽋压告警 控制器故障 电机霍尔故障 刹⻋故障 转把故障 Table 23. status2→uint8 bit7 bit6 bit5 bit4 bit3 bit2 bit1 bit0 
+
+===== PAGE 75 =====
+
+响应消息 { "code": 0, "result": { "hall_cnt": 320, "current": 0, "voltage": 47, "status1": 0, "status2": 0 } } 5.52. 永安⾏查看设备状态(cmd:64) 请求消息⽆消息体 Table 24. 响应消息 字段 类型 描述 wheelLock integer 1:上锁 0:解锁 seatLock integer 1:上锁 0:解锁 lockState integer 锁状态 响应消息 { "code": 0, "tm": 1534503474, "result": { "wheelLock": 0, "seatLock": 0, 小安科技 "lockState": 119 } } 仅限内部使用 5.53. 获取乐⾏天下版本数据(cmd:65) 请求消息⽆消息体 Table 25. 响应消息 字段 类型 描述 dashboardFWV integer 显⽰板固件版本号 dashboardHWV integer 显⽰板硬件版本号 controllerFWV integer 控制器硬件版本号 
+
+===== PAGE 76 =====
+
+controllerHWV integer 控制器固件版本号 productModel integer 产品类型 batteryCapacity integer 电池容量 ratedVoltage integer 额定电压 maxSpeed integer 最⾼时速 percent integer 剩余电量 current integer 当前电压 mileage integer 当前⾥程 batteryTemp integer 电池温度 mosTemp integer 控制器温度 motorTemp integer 电机温度 speed integer 当前速度 autoCruise integer ⾃动巡航开关 brake integer 刹⻋状态 charge integer 充电状态 lamp integer ⼤灯模式 run_mode integer 运⾏模式 tail_light integer 尾灯状态 light_sensor integer 光线强弱 product_sn string 产品序列号 小安科技 battery_sn string 电池序列号 motor_sn string 电机序列号 仅限内部使用 请求消息 { "c":65 } 响应消息 
+
+===== PAGE 77 =====
+
+{ { "code": 0, "result": { "dashboardFWV": 0, "dashboardHWV": 0, "controllerFWV": 0, "controllerHWV": 0, "productModel": 0, "batteryCapacity": 0, "ratedVoltage": 0, "maxSpeed": 0, "percent": 0, "current": 0, "mileage": 0, "batteryTemp": 0, "mosTemp": 0, "motorTemp": 0, "speed": 0, "autoCruise": 0, "brake": 0, "charge": 0, "lamp": 0, "run_mode": 0, "tail_light": 0, "light_sensor": 0, "product_sn": "", "battery_sn": "", "motor_sn": "" } } } 5.54. 获取BMS_V2数据(cmd:66) 请求消息⽆消息体 Table 26. 响应消息 小安科技 字段 类型 描述 battery1 object BMS电池1数据 仅限内部使用 temperature integer 温度: 单位0.1℃ voltage integer 电压: 单位0.01V current integer 电流: 单位0.01A SOC integer 剩余电量: 单位% SN string ID 16位字符串 不⾜位补零 battery2 object BMS电池2数据 temperature integer 温度: 单位0.1℃ 
+
+===== PAGE 78 =====
+
+voltage integer 电压: 单位0.01V current integer 电流: 单位0.01A SOC integer 剩余电量: 单位% SN string ID 16位字符串 不⾜位补零 请求消息 { "c":66 } 响应消息 { "code": 0, "result": { "battery1": { "temperature": 0, "voltage": 0, "current": 0, "SOC": 0, "SN": "" }, "battery2": { "temperature": 0, "voltage": 0, "current": 0, "SOC": 0, "SN": "" } } } 小安科技 5.55. 配置电池⼯作状态(cmd:67) 仅限内部使用 Table 27. 响应消息 字段 类型 描述 mode integer 1:正常模式 2:休眠模式 3:存储模式 默认:正常模式 响应消息⽆消息体 NOTE 存储模式模式下, GPS模块将被关机 请求消息 
+
+===== PAGE 79 =====
+
+{ "c":67, "param": { "mode":1 } } 响应消息 { "code": 0 } 5.56. 配置电池均衡状态(cmd:68) Table 28. 响应消息 字段 类型 描述 balanceStatus integer 1:开启均衡 2:关闭均衡 其他:⾮法 默认:均衡状态 响应消息⽆消息体 请求消息 { "c":68, "param": { "balanceStatus":1 } } 响应消息 { 小安科技 "code": 0 } 仅限内部使用 5.57. 配置电池设备压差告警阈值(cmd:69) Table 29. 响应消息 字段 类型 描述 vDiffAlarmValue integer 电池串压差告警阈值，单位：mV 响应消息⽆消息体 请求消息 
+
+===== PAGE 80 =====
+
+{ "c":69, "param": { "vDiffAlarmValue":2000 } } 响应消息 { "code": 0 } 5.58. 设置充电MOS开关(cmd:70) Table 30. 响应消息 字段 类型 描述 sw integer 1: 打开 0:关闭 响应消息⽆消息体 请求消息 { "c":70, "param": { "sw":1 } } 响应消息 { 小安科技 "code": 0 } 仅限内部使用 5.59. 设置放电MOS开关(cmd:71) Table 31. 响应消息 字段 类型 描述 sw integer 1: 打开 0:关闭 响应消息⽆消息体 请求消息 
+
+===== PAGE 81 =====
+
+{ "c":71, "param": { "sw":1 } } 响应消息 { "code": 0 } 5.60. 设置测试⼤板⼯作模式(cmd:72) Table 32. 响应消息 字段 类型 描述 stmWorkMode integer 0: ⽣产模式 1: 检测模式 响应消息⽆消息体 请求消息 { "c":72, "param": { "stmWorkMode":1 } } 响应消息 { 小安科技 "code": 0 } 仅限内部使用 5.61. 获取基站定位(cmd:73) Table 33. 响应消息 字段 类型 描述 lbs object lat integer lon integer 
+
+===== PAGE 82 =====
+
+type integer 如果没有这个字段 表⽰单基站定位 0: 单基站定位 1: 多基站定位 响应消息⽆消息体 请求消息 { "c":73, } 响应消息 { "code": 0, "result": { "lbs": { "lat":30.152535, "lon":114.252365 }, "type": 0 } } 5.62. 获取基站信息(cmd:74) Table 34. 响应消息 字段 类型 描述 cell object mcc integer mnc integer 小安科技 cells array 2G基站信息 如果没有则没有该object lteCells array 4G基站信息 如果没有则没有该object 仅限内部使用 Table 35. cells 字段 类型 描述 lac integer 位置区码 ci integer 基站id dBm integer dBm Table 36. lteCells 
+
+===== PAGE 83 =====
+
+字段 类型 描述 tac integer 跟踪区代码 ci integer 基站id dBm integer dBm 请求消息 { "c":74 } 响应消息 小安科技 仅限内部使用 
+
+===== PAGE 84 =====
+
+{ "code": 0, "result": { "cell": { "mcc": 460, "mnc": 0, "cells": [ { "lac": 28734, "ci": 44603, "dBm": -57 }, { "lac": 28734, "ci": 54186, "dBm": -73 }, { "lac": 28734, "ci": 44601, "dBm": -74 }, { "lac": 28734, "ci": 54602, "dBm": -77 }, { "lac": 28712, "ci": 232, "dBm": -81 } ], "lteCells":[ { "tac":111854337, "ci":28734, "dBm":-75 } ] } 小安科技 } } 仅限内部使用 5.63. ⽆线钥匙学习(cmd:75) Table 37. 下⾏消息 字段 类型 描述 isClear integer 是否清理之前的钥匙配置 learnMode integer 学习模式 0:正常模式 1:学习模式 Table 38. 响应消息 字段 类型 描述 
+
+===== PAGE 85 =====
+
+preKeys integer 之前已学习的数量 请求消息 { "c":75, "param": { "isClear":1, "learnMode":1 } } 响应消息 { "code": 0, "result": { "preKeys":0 } } 5.64. 升级操作系统(cmd:76) Table 39. 下⾏消息 字段 类型 描述 url string 升级差分包链接 md5 string 升级差分包的MD5校验 oldVersion string 对应⽼的版本号 newVersion string 对应新的版本号 小安科技 Table 40. 响应消息 字段 类型 描述 仅限内部使用 curVersion string 系统当前版本号 errMsg string updating already new version version check error 请求消息 
+
+===== PAGE 86 =====
+
+{ "c": 76, "param": { "url":"http://example.xiaoantech.com/update.zip", "md5":"5f26f7de2a186fe17636fd2cf8f0cc35"， "oldVersion":"1.2.3", "newVersion":"1.2.4" } } 响应消息 { "code": 136, "result": { "curVersion":"1.2.4", "errMsg":"already new version" } } or { "code": 0, "result": { "curVersion":"1.2.3", "errMsg":"updating" } } NOTE 如果单纯要获取当前系统版本号, 将newVersion字段设置为"0.0.0"。 5.65. 获取设备SIM卡信息(cmd:77) Table 41. 响应消息 小安科技 字段 类型 描述 IMSI string IMSI号码 仅限内部使用 CCID string CCID号码 响应消息⽆消息体 请求消息 { "c":77, } 响应消息 
+
+===== PAGE 87 =====
+
+{ "code": 0, "result": { "IMSI":"460045612207710", "CCID":"89860436101850141209" } } 5.66. 超级权限锁⻋(cmd:78) Table 42. 下⾏消息 字段 类型 描述 forceLock integer 1:超级权限设防 0:退出超级权限设防 请求消息 { "c":78, "param": { "forceLock":1 } } 响应消息 { "code": 0 } 该命令应⽤于租赁场景: NOTE 超级锁⻋状态下,启动和撤防命令将被限制操作 小安科技 5.67. BMS升级接⼝(cmd:79) Table 43. 下⾏消息 仅限内部使用 字段 类型 描述 url string 升级⽂件下载链接 crc integer 升级⽂件CRC-CCITT校验值 version integer 升级固件版本号 请求消息 
+
+===== PAGE 88 =====
+
+{ "c":79, "param": { "url":"http://res.xiaoantech.com/firmware/bms/example.bin", "crc":15615, "version":24 } } 响应消息 { "code": 0 } 5.68. 产品配置升级接⼝(cmd:80) Table 44. 下⾏消息 字段 类型 描述 crc integer 升级数据(BIN)CRC-CCITT校验值 conf string 升级数据(BIN)的HEX字符串 请求消息 { "c":80, "param": { "crc":30326, "conf":"112233445566778899112233445566778899" } } 小安科技 响应消息 { 仅限内部使用 "code": 0 } 5.69. 默认语⾳升级接⼝(cmd:81) Table 45. 下⾏消息 字段 类型 描述 crc integer 定制语⾳⽂件的CRC-CCITT校验值 url string 定制语⾳⽂件的下载链接 
+
+===== PAGE 89 =====
+
+idx array 定制语⾳idx数组 version integer 定制语⾳版本 请求消息 { "c":81, "param": { "crc":30326, "url":"http://res.xiaoantech.com/audio/example.bin", "idx":[1,5,7,9,10], "version":2 } } 响应消息 { "code": 0 } 5.70. 开关头盔锁(cmd:82) Table 46. 请求消息 字段 类型 必 描述 选 sw integer 必 开关头盔锁 选 0：开锁 1：关锁（复位） idx integer 可 语⾳idx, 可选 选 如果⽆该字段，成功后不播放语⾳ 如果有该字段，成功后播放语⾳idx: idx 小安科技 如果不⽀持，视为⽆该字段 url string 可 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) 仅限内部使用 选 crc integer 可 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT 选 type string 可 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 选 volume integer 可 语⾳⾳量<1,100>, 跟随idx可选 选 如果⽆该字段，默认100 
+
+===== PAGE 90 =====
+
+isAutoLock integer 可 开锁后是否⾃动上锁。(只影响解锁指令后的逻辑) 选 0：不⾃动上锁 1：⾃动上锁（默认） isAutoOpen integer 可 关锁失败后是否⾃动开锁(只影响上锁指令后的逻辑) 选 0：不⾃动开锁（默认） 1：关锁失败后⾃动开锁 isBindHelmet integer 可 开锁后是否⾃动绑定头盔，且不会⾃动上锁。(只在helmetType为21时⽣效，只影响解锁 选 指令后的逻辑) 0：不⾃动绑定头盔（默认） 1：⾃动绑定头盔 sw字段为空时, 为查询头盔锁状态指令. helmetType = 8: (48V蓝⽛头盔锁)如果电⻔未开启,且⻋辆静⽌,则设防开电⻔保持5秒以获取到完整头盔锁 状态信息 IMPORTANT helmetType = 9: (5V485接⼝头盔锁)中控单独开启头盔锁供电,获取到头盔锁信息后关闭头盔锁电源 helmetType = 10: (5V485接⼝头盔感应模块)中控单独开启头盔感应模块 获取到读卡结果后返回头盔锁状态 NOTE sw：1为关锁，0为开锁 ⾃动上锁逻辑 sw = 0时，单次有效； NOTE sw = 1时，忽略此参数； 开锁后，如果不取⾛头盔，不会⾃动上锁；只有取⾛头盔超过2秒，再次感应到头盔还⼊时，锁销⾃动复位 上锁。 上锁失败⾃动开锁逻辑 sw = 1时，单次有效； sw = 0时，忽略此参数； NOTE 上锁前，如果头盔感应信号⽆效，则不上锁，返回136和触点状态。 上锁后，如果头盔感应信号和锁销到位 信号有⼀个⽆效，则认为上锁异常，此时⾃动开锁使能时，中控会驱动头盔锁⾃动恢复到开锁状态，⽤⼾可 小安科技 以再次尝试放⼊头盔关锁。 如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ 仅限内部使用 NOTE 件并更新crc. NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 Table 47. 响应消息 字段 类型 描述 helmetLock integer 头盔在位状态（4芯头盔锁） 0：头盔不在位 1：头盔在位 
+
+===== PAGE 91 =====
+
+helmet6React integer 头盔在位状态（6芯头盔锁） 0：头盔不在位 1：头盔在位 helmet6Lock integer 锁销位置状态（6芯头盔锁） 0：锁销未到位 1：锁销到位 RFID* object event integer RFID感应结果 0: 未读到卡 1: 正常读到卡 2: 模块通信异常 id string RFID卡号,未读到卡为空 1.响应消息是中控执⾏完锁驱动动作后的状态返回; NOTE 2.不同的锁具,应对应解析对应的字段获取头盔状态 请求消息 { "c":82, "param": { "sw":0, "isAutoLock":0 } } 响应消息 { "code":0, "result": 小安科技 { "helmetReact":1, "helmetLock":0 仅限内部使用 } } 5.71. 控制器OTA升级接⼝(cmd:83) Table 48. 下⾏消息 字段 类型 描述 crc integer 升级⽂件的CRC-CCITT校验值 url string 升级⽂件的下载链接 
+
+===== PAGE 92 =====
+
+version integer 升级⽂件版本 请求消息 { "c":83, "param": { "crc":30326, "url":"http://res.xiaoantech.com/ccu/example.bin", "version":2 } } 响应消息 { "code": 0 } 5.72. 设置电池锁(cmd:84) 字段 类型 可选 描述 sw integer 必选 开关电池锁[0,1] idx integer 可选 语⾳idx, 可选 如果⽆该字段，成功后不播放语⾳ 如果有该字段，成功后播放语⾳idx: idx 如果不⽀持，视为⽆该字段 volume integer 可选 语⾳⾳量<1,100>, 跟随idx可选 如果⽆该字段，默认100 url string 可选 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) 小安科技 crc integer 可选 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT type string 可选 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 仅限内部使用 NOTE sw ：1为关锁，0为开锁 如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc. NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 请求消息 
+
+===== PAGE 93 =====
+
+{ "c":84, "param": { "sw":1, "idx":14 } } 响应消息 { "code":0 } 5.73. 查询蓝⽛道钉信息(cmd:85) Table 49. 请求消息 字段 类型 描述 searchMode integer 蓝⽛道钉扫描模式，默认0 0：单道钉模式，返回扫描到的信号最强的道钉信息 1：多道钉模式，返回扫描到的最多3个道钉信息 Table 50. 响应消息(单道钉模式) 字段 类型 描述 event integer 1：蓝⽛道钉设防 2：蓝⽛道钉开电⻔ 3：蓝⽛道钉查询 tBeaconAddr string 蓝⽛道钉MAC地址 tBeaconId string 蓝⽛道钉ID号 tBeaconSOC integer 蓝⽛道钉剩余电量百分⽐ 小安科技 realRssi integer 蓝⽛道钉信号强度 TbeaconVsn string 蓝⽛道钉版本号 仅限内部使用 lon integer 经度 lat integer 纬度 timestamp integer 时间戳 Table 51. 响应消息(多道钉模式) 字段 类型 描述 
+
+===== PAGE 94 =====
+
+event integer 1：蓝⽛道钉设防 2：蓝⽛道钉开电⻔ 3：蓝⽛道钉查询 tBeaconAddr string 蓝⽛道钉MAC地址，兼容单道钉模式，填⼊信号强度最强的道钉信息 tBeaconId string 蓝⽛道钉ID号 tBeaconSOC integer 蓝⽛道钉剩余电量百分⽐ realRssi integer 蓝⽛道钉信号强度 TbeaconVsn string 蓝⽛道钉版本号 lon integer 经度 lat integer 纬度 timestamp integer 时间戳 tBeaconArray object array 蓝⽛道钉信息数组 tBeaconAddr string 蓝⽛道钉MAC地址 tBeaconId string 蓝⽛道钉ID号 tBeaconSOC integer 蓝⽛道钉剩余电量百分⽐ realRssi integer 蓝⽛道钉信号强度 TbeaconVsn string 蓝⽛道钉版本号 请求消息⽰例 { "c":85, "param": { 小安科技 } } 仅限内部使用 响应消息⽰例 
+
+===== PAGE 95 =====
+
+{ "code": 0, "result": { "event": 3, "tBeaconAddr": "883047F134A4", "tBeaconId": "170270000000", "tBeaconSOC": 50, "realRssi": 76, "TbeaconVsn": "335A", "lon": 114.428902, "lat": 30.502928, "timestamp": 1600431752 } } 请求消息⽰例 { "c":85, "param": { "searchMode": 1 } } 响应消息 小安科技 仅限内部使用 
+
+===== PAGE 96 =====
+
+{ "code": 0, "result": { "event": 3, "tBeaconAddr": "883047F134A4", "tBeaconId": "170270000000", "tBeaconSOC": 50, "realRssi": 76, "TbeaconVsn": "335A", "lon": 114.428902, "lat": 30.502928, "timestamp": 1600431752, "tBeaconArray":[ { "tBeaconAddr": "883047F134A4", "tBeaconId": "170270000000", "tBeaconSOC": 50, "realRssi": 76, "TbeaconVsn": "335A", }, { "tBeaconAddr": "883047F134A5", "tBeaconId": "170270000001", "tBeaconSOC": 50, "realRssi": 80, "TbeaconVsn": "335A", }, { "tBeaconAddr": "883047F134A6", "tBeaconId": "170270000002", "tBeaconSOC": 50, "realRssi": 81, "TbeaconVsn": "335A", } ] } } 5.74. 设置钢丝锁(cmd:86) 小安科技 字段 类型 必选 描述 sw integer 必选 开关钢丝锁[0,1] 仅限内部使用 idx integer 可选 语⾳idx, 可选 如果⽆该字段，成功后不播放语⾳ 如果有该字段，成功后播放语⾳idx: idx 如果不⽀持，视为⽆该字段 volume integer 可选 语⾳⾳量<1,100>, 跟随idx可选 如果⽆该字段，默认100 url string 可选 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) crc integer 可选 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT 
+
+===== PAGE 97 =====
+
+type string 可选 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 NOTE sw：1为关锁，0为开锁 如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc. NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 请求消息 { "c":86, "param": { "sw":1, "idx":14 } } 响应消息 { "code":0 } 5.75. 升级内部程序⽂件 (cmd:87) 5.76. 升级BMS固件(cmd:88) 字段 类型 描述 url string BMS固件地址 小安科技 crc integer BMS固件校验码 CRC16-CCITT version integer 新BMS固件版本号 仅限内部使用 NOTE 1为关锁，0为开锁 请求消息 
+
+===== PAGE 98 =====
+
+{ "c":88, "param": { "url":"http://file.xiaoan.com/bmsUpgradeFile.bin", "crc":14241, "version":121 } } 响应消息 { "code":0 } 5.77. 获取WIFI定位 (cmd:89) 字段 类型 描述 wifi object 如果没有这个命令字段，表⽰执⾏该命令没有获取到WIFI定位 lat integer 纬度, GCJ02坐标系 lon integer 经度, GCJ02坐标系 请求消息 { "c":89 } 响应消息 { "code":0, 小安科技 "result":{ "wifi":{ "lat":31.90215, "lon":118.751379 仅限内部使用 } } } 5.78. 定制超速提⽰⾳ (cmd:90) Table 52. 配置参数表 字段 类型 描述 repeatTime integer 重复周期[ms] 
+
+===== PAGE 99 =====
+
+volume integer 语⾳⾳量(可选) 如果⽆该字段，默认语⾳⾳量为40(国标) 如果有该字段，设备使⽤此⾳量值播放超速提⽰⾳ url string 超速提⽰⾳⾳源⽂件下载链接, 仅⽀持http crc integer 语⾳⽂件的crc校验值, CRC16-CCITT 发送指令会返回设备更新参数后的repeatTime和volume参数结果。 NOTE 如果⽆param字段或者param字段内容为空，则表⽰查询设置结果。 volume和repeatTime在超速提⽰⾳定制成功后⽣效，如果下载⽂件失败或者校验失败，依旧为原有参数配 NOTE 置。 请求消息 { "c":90, "param": { "repeatTime":3000, "volume":50, "url":"http://server.xiaoan.com/file/overspeed.amr", "crc":12502 } } Table 53. 返回参数 字段 类型 描述 repeatTime integer 重复周期[ms] volume integer 语⾳⾳量 响应消息 小安科技 { "code":0 仅限内部使用 "result": { "repeatTime":3000, "volume":50 } } 5.79. 设置呼吸灯参数 (cmd:91) Table 54. 配置参数表 字段 类型 描述 
+
+===== PAGE 100 =====
+
+repeat object 周期性闪烁配置 isOn integer 周期闪烁开关, 0: 关, 1: 开 如果关了周期性闪烁, 期间不点亮呼吸灯 ledType integer 灯类型, [1:绿,2:蓝,3:红,4:橙] startTime string 周期闪烁启动时间, 例如"20:00" endTime string 周期闪烁结束时间, 例如"7:00" mode integer 周期闪烁的闪烁模式 0: 不闪(常亮) 1: 快闪(亮0.5s, 灭0.3s) 2: 慢闪(亮0.5s, 灭1.0s)/呼吸 trigger object 单次触发闪烁, 优先级⾼于周期性闪烁 ledType integer 灯类型, [1:绿,2:蓝,3:红,4:橙] durationTime integer 持续时间, 单位:秒 mode integer 闪烁模式 0: 不闪(常亮) 1: 快闪(亮0.3s, 灭0.3s) 2: 慢闪(亮0.5s, 灭1.0s)/呼吸 启动时间如果晚于停⽌时间，则默认从第当天的启动时间开始到次⽇的停⽌时间结束 NOTE 如果启动时间早于停⽌时间，则默认从当前的启动时间开始到当天的停⽌时间结束 NOTE 响应信息返回当前配置参数 请求消息 { "c":91, 小安科技 "param": { "repeat":{ 仅限内部使用 "isOn":1, "ledType":1, "startTime":"20:00", "endTime":"7:00", "mode":2 }, "trigger":{ "ledType":1, "durationTime":600, "mode":2 } } } 
+
+===== PAGE 101 =====
+
+响应消息 { "code":0, "result":{ "repeat":{ "isOn":1, "ledType":1, "startTime":"20:00", "endTime":"7:00", "mode":2 }, "trigger":{ "ledType":1, "durationTime":600, "mode":2 } } } 5.80. 设置⻋辆断动⼒(cmd:92)（不建议使⽤，后续断动⼒在json33中实现了） 字段 类型 选项 描述 isCutPower integer 必选 是否断动⼒,1:断动⼒,0: 有动⼒ idx integer 可选 操作成功后播放语⾳ID，如果⽆该字段，则不播放语⾳ volume integer 可选 语⾳⾳量<1,100>, 如果⽆该字段，默认100 url string 可选 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) crc integer 可选 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT type string 可选 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 ⻋辆电⻔打开的情况下⽣效,否则返回136操作失败 NOTE 设防、撤防、点⽕、熄⽕操作后,动⼒状态恢复为默认有动⼒状态 小安科技 如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc. 仅限内部使用 NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 请求消息 { "c": 92, "param": { "isCutPower": 0 } } 
+
+===== PAGE 102 =====
+
+响应消息 { "code":0 } 5.81. 设置控制器参数(cmd:93) 字段 类型 选项 描述 isLiftSpeed integer 可选 是否解除限速 默认：0 batteryType integer 可选 设置控制器电压规格：24/36/48/60/72[V] 默认：48 当isLiftSpeed = 1时，中控每次开电⻔后，不给控制器发送0x12设置限速指令，替代发送控制器0x18解除限 NOTE 速指令 请求消息 { "c": 93, "param": { "isLiftSpeed": 1 } } } 响应消息 { "code":0 } 小安科技 5.82. 设置刷卡⽤⻋计费参数 (cmd:94) 修改刷卡⽤⻋计费参数 仅限内部使用 字段 类型 描述 isNFC intger 刷卡功能开关：0关闭，1开启（默认开启） initPrice integer 起步价[0.01元], 默认1 initTime integer 起步价使⽤时间[秒], 默认600 forfeit integer 罚⾦[0.01元], 默认1 minimumBalance integer 刷卡⽤⻋最低卡余额[0.01元], 默认1 
+
+===== PAGE 103 =====
+
+unitPrice integer 刷卡⽤⻋计费单位价格[0.01元], 默认1 unitTime integer 刷卡⽤⻋计费单位时间[秒], 默认600 discount integer 刷卡⽤⻋折扣[%]，默认100 { "c":94, "param": { “isNFC”:1, "initPrice":1, "initTime":600, "forfeit":1, "minimumBalance":1, "unitPrice":1, "unitTime":600 "discount":100 } } 响应消息 { "code":0, "result":{ “isNFC”:1, "initPrice":1, "initTime":600, "forfeit":1, "minimumBalance":1, "unitPrice":1, "unitTime":600 "discount":100 } } 小安科技 总价 = 起步价 + 额外⽤⻋计费 NOTE 额外⽤⻋计费 = (向上取整)[(time - initTime)/(unitTime)] * unitPrice 仅限内部使用 设置计费参数请求消息携带的参数，不需要每次列出所有参数，当需要修改参数时，只需要写⼊⽬标参数名 NOTE 和参数值即可。 如果不携带任何参数,则返回设备当前所有参数。 5.83. 摄像头通⽤指令接⼝(cmd:95) Table 55. 下⾏消息 字段 类型 描述 cmd integer 指令类型 length integer 数组⻓度 
+
+===== PAGE 104 =====
+
+hexData string 16进制数组 crc8 integer 校验码 NOTE 校验码为指令类型、数组⻓度、16进制数组数据累加和低8位数据。 请求消息 { "c":95, "param": { "cmd":5, "length":12, "hexData":"0102030405060708090A0B", "crc8":83 } } 响应消息（格式和请求消息相同） { "code": 0 "result": { "cmd":21, "length":1, "hexData":"00" "crc8":22 } } 5.84. 通⽤升级接⼝(cmd:96) Table 56. 下⾏消息 字段 类型 属性 描述 小安科技 type integer 必选 设备类型，详⻅"设备类型"列表 url string 必选 升级⽂件下载链接 仅限内部使用 crc integer 必选 升级⽂件CRC16-XMODEM校验值 version string 可选 升级固件版本号, 版本号须和升级包⽂件版本匹配, 否则⽆法升级 NOTE 不带参数即为查询指令，返回各个外设的状态和固件版本号 Table 57. 设备类型 设备名称 type 描述 ETC 1 控制器 
+
+===== PAGE 105 =====
+
+BMS 2 BMS RFID 3 RFID读卡模块 CAMERA 4 定点停⻋检测摄像头 DYCAMERA 5 笃远摄像头 HELMETLOCK 6 通信头盔锁（包括485、串⼝、⼀线通等） OVERLOAD 7 ⼩安超载模块 HPKICKSTAND 8 宏溥脚撑模块 DTCAMERA 9 得图摄像头差分升级 HM203 11 HM203头盔佩戴模块 OD_TOF 12 超载TOF模块 EXTENSION 13 外置扩展模块 ONELINE_HELMET_LOCK 14 ⼀线通头盔锁模块升级 ONELINE_HELMET 15 ⼀线通头盔模块升级 HELMET 16 通信头盔锁头盔 BLE 17 蓝⽛ SCOOTER 18 滑板⻋仪表 Table 58. 响应消息 设备名称 类型 描述 ETC Object 控制器 status integer 外设状态 小安科技 version string 版本号 BMS Object 电池BMS 仅限内部使用 status integer 外设状态 version string 版本号 RFID Object RFID读卡模块 status integer 外设状态 version string 版本号 CAMERA Object 外置摄像头 
+
+===== PAGE 106 =====
+
+status integer 外设状态 version string 版本号 DYCAMERA Object 外置摄像头 status integer 外设状态 version string 版本号 HELMETLOCK Object 通信头盔锁 status integer 外设状态 version string 版本号 OVERLOAD Object ⼩安超载模块 status integer 外设状态 version string 版本号 DTCAMERA Object 得图摄像头 status integer 外设状态 version string 版本号 EXTENSION Object 外置扩展模块 status integer 外设状态 version string 版本号 HELMET Object 通信头盔锁头盔 status integer 外设状态 version string 版本号 小安科技 BLE Object 蓝⽛ status integer 外设状态 仅限内部使用 version string 版本号 status:外设状态. 0:不⽀持此外设; NOTE 1:正常获取到版本号; 2:外设通信异常; 3:外设通信正常但⽆法获取版本号. 查询外部设备版本号和状态请求消息⽰例 
+
+===== PAGE 107 =====
+
+{ "c":96, "param": { } } 查询外部设备版本号响应消息⽰例 { "code": 0 "result":{ "ETC":{ "status":1, "version":"5" } "BMS":{ "status":0, "version":"" } "RFID":{ "status":1, "version":"1.0.2" } } } 升级摄像头固件请求消息⽰例 { "c":96, "param": { "url":"http://res.xiaoantech.com/firmware/camera/example.bin", "crc":15615, "version":"24", "type":4 } 小安科技 } 升级外设响应消息⽰例 仅限内部使用 { "code": 0 } 5.85. 设置硬件参数 (cmd:97) Table 59. 可配置的硬件功能表 字段 类型 描述 helmetType integer 头盔锁类型，默认：0 
+
+===== PAGE 108 =====
+
+saddleType integer 电池仓锁类型，默认：1 wheelLockType integer 后轮锁类型，默认：0 ctrlLightType integer ⼤灯控制类型，默认：2 etcType integer 控制器类型，默认：1 bmsType integer BMS类型，默认：1 bmsMixTypes integer BMS混合类型，意为可能存在多种电池混⽤，中控需要按类型定义按序⾃识别⽣ array 效； 其内容取值与bmsType定义⼀致，且最多⽀持3种，如[1,4]含义为⼩安bms和星 恒bms协议⾃适应，当bmsMixTypes为空时bmsType才能⽣效 batteryType integer 电池类型，默认：48 isRFIDEnable integer 是否具备RFID外设，默认0：⽆，1：有，结合RFIDType参数⽣效 RFIDType integer rfid类型，0：外置⼩安rfid，1：内置⼩安rfid，2：外置扩展模块+⼩安rfid cameraType integer 摄像头类型 etcSpeedSource integer 控制器Speed数据来源 etcSpeedRatio float 控制器使⽤Speed换算速度的系数，默认：1.0 etcHallRatio float 控制器使⽤Hall换算速度的系数 isEtcOverspeedBit integer 是否使⽤控制器超速故障判断超速:0不使⽤,1:使⽤(默认) RFIDgroups integer 设备⽀持的RFID组ID号（agentID 2byte + typeID 2byte），含义为只有符合RFID array 组ID的才视为读卡成功；此字段默认为空，含义为对未配置RFID组ID的卡才视为 读卡成功 ovldType integer 超载模块类型，默认0不⽀持，1⼩安减震称重⽅案，2压⼒薄膜超载⽅案（前后两 个触点单独触发），3⾦丰控制器电机超载⽅案，4控制器薄膜超载⽅案，5压⼒薄 膜串联超载⽅案（前后两个触点共同触发），6⼩安减震TOF超载⽅案 小安科技 rfidTagSw integer RFID模块⽀持卡类型开关，bit0⼩安加密，bit1德杰加密，bit2美团加密，bit3哈 啰加密； 此字段默认为0含义为未定义⽀持卡类型，由RFID模块版本号决定⾃适应⽀持的 仅限内部使用 卡类型（以保证RFID模块新⽼版本功能⼀致）； 此字段设置为⾮0后，如RFID模块为新版本，则不再⾃适应卡类型，⽽固定为设 置的卡类型，如RFID模块为⽼版本，则仍然保持⽼版RFID原⽀持的卡类型。 chargerType integer 充电模块类型，默认：0⽆类型，1滑板⻋⽆线充电模块 gpsWorkMode integer gps芯⽚⼯作模式，默认0：星系全开，GPS+BD+GLONASS等，1：禁⽤GPS，优 先BD等 kickstandType integer 脚撑模块类型，默认：0⽆类型，其他类型描述⻅下 
+
+===== PAGE 109 =====
+
+ecuInstallType integer 设备安装⽅向，默认：0：未定义⽅向，1:⽔平安装，线束朝后，2:⽔平安装，线 束朝前，3:⽔平安装，线束朝左，4:⽔平安装，线束朝右 accleType integer 惯性传感器类型，默认：0三轴加速度计，1六轴陀螺仪 isHeadingEnable integer 90度功能使能开关，0：关闭，1：打开，对于六轴设备默认打开，其他默认关闭 isInsEnable integer 惯导定位功能使能开关，0：关闭，1：打开，对于MX8设备默认打开，其他默认 关闭 x2MeterProtoVersion integer x2仪表协议版本区分，4：初始版x2仪表协议，5：增加⼤灯控制字段 ovldBikeWeight float 超载检测模块⻋型标定参数，⻋⾝⾃重kg(默认15kg) ovldBikeFactor float 超载检测模块⻋型标定参数，重⼒系数(默认0.37) isDefaultSpeed integer 控制器限速值是否为默认值，为0时中控即会在开电⻔状态下发限速指令，为1时 即不会下发 isBackLogOn integer 后台实时⽇志开关，默认0：关闭，1：打开 isBlackBoxLogOn integer 本地⿊匣⼦⽇志开关，默认0：关闭，1：打开 gpsReportType integer gps上报报⽂类型，0：bin41 gps v4，1：bin56 gps v5，2：bin68 gps v6，不 同设备类型的默认值与过往保持⼀致，新设备类型默认值为2 etcCommFreq integer 中控总线通信频率 1:100ms, 2: 200ms, 默认值1，保持当前总线频率 etcLight integer 控制器控制⼤灯开关，默认-1，意味着开电⻔后不下发控制器控制⼤灯命令，0： 开电⻔后下发关闭⼤灯命令，1：开电⻔后下发开启⼤灯命令 helmetPowerType integer 5V通讯头盔锁供电类型，与具体设备型号和出线⽅式相关，默认0：RFID 5V， 1：VBUS 5V bmsBaudType integer BMS波特率切换类型，默认0：不切换，1：9600，2：115200，3：115200奇校 验 isEtcDashBoardEnable integer 控制器仪表使能，默认0：失能，1：使能 小安科技 UHFbandHex string 超⾼频模块频点设置，频点设置的⼗六进制字符串，默认为""，含义为保持模块默 认频点设置；在模块⼯作频点需要修改时使⽤，具体设置需从⼩安技术⽀持获 取，例如"98FFFFFF0300" 仅限内部使用 flowDayThreshold integer 中控⽇流量阈值，默认6，范围3-10，单位M flowMonthThreshold integer 中控⽉流量阈值，默认90，范围60-100，单位M flowExtensionFactor float 中控⾃统计流量放⼤系数，默认1.0 isTOFEnable integer TOF传感器投退。0:退出, 1:投⼊, 默认0。 slowZoneSpeedThreshold integer 缓⾏区速度超速阈值, 默认15，单位：km/h。 carType integer 0-通⽤共享 1-滑板⻋ 
+
+===== PAGE 110 =====
+
+useCalculatedMiles integer 是否使⽤中控⾃⾏计算的功能,1为使⽤，0为不使⽤，⼩⻩鸭AT-NX8K6L- RF(XHY)型号默认为1 batteryMileageFactor float 电池容量⾥程换算系数，默认3.2 NOTE 响应信息返回当前配置参数 Table 60. helmetType头盔锁类型说明 type 锁类型 在位感 控锁逻辑 应电平 0 ⽆头盔锁 ⽆ ⽆ 2 亚科特4芯⼀代 ⾼ 开锁（头盔不在位）时反馈信号导通【unlock(1s),delay(4s),reset(1s),⼿动按压上锁】 5 亚科特4芯⼀代 ⾼ 特殊：星骑头盔锁-使⽤蓝⽛道钉开电⻔时关联开头盔锁 【unlock(1s),delay(4s),reset(1s),⼿动按压上锁】 6 亚科特6芯 ⾼ 开锁后不⾃动复位，需等待感应信号有效后⾃动复位上锁【unlock(1s)，delay(5s)， 检测到头盔插⼊⽴即上锁】 7 亚科特4芯⼆代 低 上锁（头盔在位）时反馈信号导通（与type2反馈逻辑相反） 【unlock(1s),delay(4s),reset(1s),⼿动按压上锁】 11 乐茨⼀代V1.2头 低 上锁（头盔在位）时反馈信号导通（与type2反馈逻辑相反且驱动相反） 盔锁 【unlock(1s),delay(4s),reset(1s),⼿动按压上锁】 12 有线通讯头盔锁 - 48V 485/UART通信。此类型头盔锁开解锁依旧使⽤c4/c33/c82命令。 13 有线通讯头盔锁 - 5V 485/UART通信。此类型头盔锁开解锁依旧使⽤c4/c33/c82命令。 14 亚克特V5S锁 - 只有头盔在位信号，⽆开关信号，开锁逻辑同type2【unlock(1s),delay(5s),reset(1s), ⼿动按压上锁】 15 乐茨六芯T2头盔 - 驱动逻辑同亚科特6芯头盔锁，开关锁时⻓不超过2s【unlock(2s)，检测到头盔插⼊⽴ 锁 即上锁，检测到到位信号后停⽌驱动，最短上锁时间不⼩于300ms】 小安科技 16 唐泽（亿纬）六 - 驱动逻辑同亚科特4芯⼀代头盔锁，开关锁时⻓2s【unlock(2s),delay(4s),reset(2s),⼿ 芯头盔锁 动按压上锁】 仅限内部使用 17 有线通讯头盔锁 - 5V 485/UART通信，开关锁时不做头盔识别。此类型头盔锁开解锁依旧使⽤c4/c33/c82 v2 命令。c82底层调⽤协议发⽣变化 18 赛鲲鹏头盔锁 - 电磁锁，5V驱动，持续40s，头盔离位复位，按压上锁 19 乐茨T2-4芯感应 - 感应⾃动上锁,⽆开关信号,锁销2秒驱动，开锁逻辑同type14 防盗锁 20 昆⼭智盔 - ⼩安协议 需要在开锁复位后⼿动上锁[⼩安头盔锁协议+⼩安头盔佩戴]sw bit2⼀直为 0，缺少头盔锁锁销到位 
+
+===== PAGE 111 =====
+
+21 有线通讯头盔锁 - 5V 485/UART通信，开关锁时不做头盔识别。此类型头盔锁开解锁依旧使⽤c4/c33/c82 v3-台铃定制版 命令。新增开锁并绑定头盔命令但不会⾃动上锁。 22 亚科特6芯 ⾼ 驱动逻辑和helmetType6亚科特6芯相反，上锁信号、感应信号不变 23 5V通信头盔锁 - 基于亚科特通信头盔锁将电源修改为5V，⼤电断开后中控停⽌给头盔锁持续供电，因 此头盔锁不⽀持⾃动上锁 24 外置扩展+亚科特 ⾼ 开锁（头盔不在位）时反馈信号导通【unlock(1s),delay(4s),reset(1s),⼿动按压上锁】 4芯⼀代 25 外置扩展+亚科特 ⾼ 开锁后不⾃动复位，需等待感应信号有效后⾃动复位上锁【unlock(1s)，delay(5s)， 6芯 检测到头盔插⼊⽴即上锁】 26 华惠四芯半双⼯ - 波特率1200， +5V(红⾊-P上锁信号)、-5V (⿊⾊-N开锁信号) 、 GND（⻩⾊）、 RTX 串⼝通信头盔锁 （蓝⾊-反馈信号） 27 三玖六芯全双⼯ - +5V(上锁信号)、-5V (N开锁信号) 双向⼀线通头盔 锁 Table 61. saddleType电池仓锁类型说明 type 描述 0 48V电磁铁式电池仓锁，解锁通电200ms 1 卡扣式电池仓锁-亚克特电池仓锁，电⼦开锁，⼿动关锁，带反馈，锁打开时反馈触点导通 2 锁销式电池仓锁-唐泽电池仓锁，电⼦（指令）控制开锁和关锁，1200ms 3 卡扣式电池仓锁-亚克特电池仓锁-MX3S 4 卡扣式电池仓锁-亚克特电池仓锁-MX3Y ⽤在后轮锁管脚上 5 ⼤哈⻋的电池仓锁-⽆到位信号 MX5Z\MX5Z3 6 未定义 小安科技 7 48V电池仓锁，200ms⾼电平 8 筋⽃云500ms锁 仅限内部使用 9 48V电池仓锁，600ms⾼电平 10 48V电池仓锁，200ms⾼电平，跟类型7到位信号相反 MX5K4-XBD 11 5V电池仓锁，和type1相⽐驱动信号相反 12 5V电池仓锁，和type1相⽐到位信号相反 13 5V电池仓锁，和type1相⽐驱动到位信号都相反 14 5V电池仓锁，和type1相⽐⽆到位信号（复位后不扣上也到位，此锁不上报上锁事件） 
+
+===== PAGE 112 =====
+
+15 控制器接电池仓锁，开锁动作由控制器实现，需周期更新电池仓锁状态 16 雅迪使⽤的新电池仓锁，和type1相⽐，开锁时，上锁反馈信号为常开，只有真正上锁成功反馈信号才闭合 17 ⼩溜6芯电池仓锁逻辑，同时兼容48V和5V控制 18 橙⻋出⾏6芯电池仓锁逻辑，驱动逻辑同type17,到位相反 19 ⻘桔控制器通讯锁 20 扣式电池仓锁，逻辑同type3区别为到位信号相反 21 扣式电池仓锁，逻辑同type3区别为开关锁驱动时⻓为2s 22 锁销式镜⽚锁，逻辑同type1区别为关闭时反馈触点也导通 Table 62. wheelLockType后轮锁类型说明 type 描述 0 ⽆后轮锁 1 5V锁销式后轮锁，带反馈，上锁反馈触点导通 2 唐泽后轮锁 10 深国科通信后轮锁，深国科485通信后轮锁，波特率9600 Table 63. ctrlLightType⼤灯类型说明 type 描述 0 ⽆⼤灯控制 1 电平⼤灯控制 2 控制器控制⼤灯（控制器电⻔控制） Table 64. etcType控制器类型说明 小安科技 type 描述 0 2+4电平控制器类型 仅限内部使用 1 ⼩安控制器协议 2 奕⻁控制器协议 3 ME3晶汇控制器协议 4 7号电单⻋协议 5 锂享出⾏⾦丰控制器通信 6 7号电单⻋控制器协议2(只发送0x66) 
+
+===== PAGE 113 =====
+
+7 泰⽐特协议控制器通信，增加SOC⾼位填⾄低位异常过滤逻辑 8 泰⽐特0x09协议控制器通信 9 泰⽐特Modbus控制器协议 10 美团S5.2⻋型控制器协议，波特率115200 11 美团S5.1⻋型控制器协议，波特率115200 12 ⼩安控制器-⼩⽑驴定制版协议，0x25⽤于读取电池信息 13 猎吧控制器协议V1.2 14 2+4电平控制器（猎巴定制版）类型，设防状态变化时需要操作电⻔线 15 骑电控制器协议 16 2+4电平控制器（绿通观光⻋）类型，⽆设防线，抱死动作改为断电⻔ 17 ⻘桔modbus控制器协议，波特率115200，奇校验 Table 65. bmsType电池BMS协议类型 type 描述 0 ⽆BMS协议 1 ⼩安BMS协议 2 南都BMS协议 3 如意出⾏BMS协议 4 星恒BMS协议 5 易骑协议BMS通信 6 铁塔协议BMS通信 小安科技 7 泰⽐特Modbus BMS协议 8 宁德时代电池Modbus 仅限内部使用 9 智圣BMS协议 10 固安BMS协议 11 氢绿科技氢BMS协议 12 美团助⼒⻋BMS协议 13 上海满电氢BMS协议 14 ⻘桔modbus BMS协议，波特率115200，奇校验 
+
+===== PAGE 114 =====
+
+15 锂享出⾏⼀线通BMS协议 16 氢航科技氢BMS协议 17 时代中科BMS协议 18 盛世氢电池BMS协议 19 智慧动锂ModbusBMS协议 20 狗熊望远镜BMS协议 50 精准电量模拟BMS，由中控内置算法计算电量并上报 Table 66. batteryType电池电压类型 type 描述 12 12V 24 24V 36 36V 48 48V 60 60V 72 72V Table 67. cameraType摄像头类型 type 描述 0 ⽆摄像头 1 笃远485接⼝摄像头，波特率9600 2 笃远UART接⼝摄像头，波特率115200 小安科技 3 得图485接⼝摄像头，波特率9600 4 七七摄像头，波特率9600 仅限内部使用 Table 68. etcSpeedSource控制器Speed数据来源 type 描述 0 控制器⽆法反馈⻋轮速度 1 优先使⽤控制器通信Speed值，⽆Speed则使⽤Hall换算（默认逻辑） 2 指定直接使⽤控制器Speed值 3 指定使⽤控制器Hall值换算 
+
+===== PAGE 115 =====
+
+Table 69. ovldType超载模块类型 type 描述 0 ⽆超载功能 1 ⼩安减震称重⽅案 2 压⼒薄膜超载⽅案 3 ⾦丰电机超载检测⽅案 4 控制器连接鞍座薄膜传感器⽅案 5 扩展模块+压⼒薄膜超载⽅案 Table 70. kickstandType脚撑类型说明 type 描述 0 ⽆脚撑 1 磁感应脚撑 2 RFID脚撑 3 磁感应和RFID脚撑 4 宏溥脚撑（AA55协议） 5 防⻜⻋脚撑 6 ⼩品485脚撑 7 常先链合⽆线充电脚撑 8 骑电485脚撑（48v acc供电） 9 宏溥加密脚撑（0903协议） 小安科技 Table 71. ecuInstallType设备安装⽅向说明 type 描述 仅限内部使用 0 未定义⽅向 1 ⽔平安装，线束朝后 2 ⽔平安装，线束朝前 3 ⽔平安装，线束朝左 4 ⽔平安装，线束朝右 请求消息 
+
+===== PAGE 116 =====
+
+{ "c":97, "param": { "helmetType": 1 } } 响应消息 { "code":0 "result": { "helmetType": 1, "saddleType": 1, "ctrlLightType": 1, "etcType": 1, "bmsType": 1, "batteryType": 48, "RFIDgroups": [ 123, 456 ] } } 5.86. 摄像头拍照控制(cmd:98) 请求消息 空 Table 72. 响应消息 字段 类型 描述 camera object event integer 摄像头设防状态 0：摄像头检测不在停⻋点 小安科技 1：摄像头检测在停⻋点 2：摄像头通信异常 3：摄像头内部异常 仅限内部使用 version string 摄像头版本号 errorCode integer 详⻅“摄像头错误码” Table 73. 摄像头错误码 错误码 值 含义 DVR_ERROR_SUCCESS 0 成功 DVR_ERROR_CAMERA_CAPTURE_FAILED 1 拍照失败 
+
+===== PAGE 117 =====
+
+DVR_ERROR_CHECK_FILEFAILED 10 拍照检测⽂件坏了 DVR_ERROR_CHECK_YELLOW 11 拍照检测失败1 DVR_ERROR_CHECK_WHITE 12 拍照检测失败2 DVR_ERROR_CHECK_DISTANCE 13 拍照检测距离1失败 DVR_ERROR_CHECK_DISTANCE2 14 拍照检测距离2失败 DVR_ERROR_CHECK_POINTLOW 15 拍照检测点⽐较少 DVR_ERROR_IS_RUNING 100 运⾏中 请求消息 { "c":98 } 响应消息 { "code":0, "result": { "RFID":{ "version":1, "errorCode":0 } } } 5.87. 远程调试指令(cmd:99) Table 74. 请求消息 字段 类型 描述 小安科技 portIdx integer 端⼝号: 1:蓝⽛串⼝(BMS、控制器等) 仅限内部使用 2:内部调试串⼝ 3:Ublox串⼝ hexData string Hex原始数组 timeOut integer 超时时间,单位[秒],(默认10,0~10) baudrate integer 波特率 (4800/9600/19200/38400/57600/115200) quitTime integer 退出调试模式时间,单位[秒],默认120 
+
+===== PAGE 118 =====
+
+接收到指令后,⽬标串⼝的主程序逻辑停⽌⼯作,按照baudrate设置串⼝参数,并将hexData数据通过⽬标串⼝ NOTE 发送 如果超过timeOut时间没有收到反馈,则返回"code:136"; 中控接收到最后⼀条指令,并且倒计时时间结束后,⾃动退出调试状态,恢复默认状态正常⼯作. NOTE 或接收到复位指令后恢复正常⼯作. Table 75. 响应消息result 字段 类型 描述 portIdx integer 端⼝号 hexData string 外设返回额Hex原始数组 responseTime integer 外设响应时间,单位[ms] 请求消息 { "c":99, "param":{ "portIdx":1, "hexData":"AA 55 10 10 00 20", "timeOut":2, "baudrate":9600 } } 响应消息 { "code":0, "result": { "portIdx":1, 小安科技 "hexData":"AA 55 10 10 01 00 21", "responseTime":1 } } 仅限内部使用 5.88. 设置设备恢复出⼚配置(cmd:100) 字段 类型 选项 描述 token string 必须 校验字段 默认："xiaoanReset" 请求消息 
+
+===== PAGE 119 =====
+
+{ "c": 100, "param": { "token": "xiaoanReset" } } } 响应消息 { "code":0 } 5.89. 开关尾箱锁(cmd:102) Table 76. 请求消息 字段 类型 必选 描述 sw integer 必选 开关尾箱锁 0：开锁，不⾃动复位 1：关锁（复位） idx integer 可选 语⾳idx, 可选 如果⽆该字段，成功后不播放语⾳ 如果有该字段，成功后播放语⾳idx: idx 如果不⽀持，视为⽆该字段 url string 可选 语⾳⽂件下载的HTTP地址 (可⽀持amr、wav和mp3三种格式) crc integer 可选 语⾳⽂件的crc校验值 缺省时不校验crc CRC16-CCITT type string 可选 语⾳⽂件的type，可取值['amr', 'wav', 'mp3'] 缺省时为amr格式 volume integer 可选 语⾳⾳量<1,100>, 跟随idx可选 如果⽆该字段，默认100 小安科技 如果设备内部语⾳idx和crc校验码⼀致,则直接播放内部语⾳,否则下载链接语⾳⽂件,校验成功后,存储语⾳⽂ NOTE 件并更新crc。 仅限内部使用 NOTE 动态指定语⾳时，idx、url、crc为必选项。volume和type为可选项。 请求消息 
+
+===== PAGE 120 =====
+
+{ "c":102, "param": { "sw":0 } } 响应消息 { "code":0 } 5.90. 设置⻋辆业务信息 (cmd:103) Table 77. 请求消息 字段 类型 必 描述 选 bikeState integer 可 ⻋辆业务状态 选 0:不⽀持状态显⽰ 1:⻋辆正常待租 2:⻋辆已租⽤ 3:临时停⻋ 4:⻋辆已报修（故障灯亮起） 5:低电量显⽰状态 parkState integer 可 ⻋辆是否在停⻋区 选 0:不在停⻋区 1:在停⻋区 2:超出服务区 remainMiles integer 可 当前电池剩余⾥程 单位：⽶（需注意，某些版本曾经定义为千⽶单位，综合考虑兼容性 选 故调整为⽶） 小安科技 rideTime integer 可 指⽰当前骑⾏的时间，单位min，0~99min 选 rideCharge float 可 指⽰当前骑⾏的费⽤，单位0.1元，0.0~99.9元 仅限内部使用 选 dashboardLed integer 可 指⽰当前仪表盘氛围灯模式 选 0:熄灭 1:红 2:⻩ 3:绿 
+
+===== PAGE 121 =====
+
+dashboardLight integer 可 指⽰当前仪表盘亮度 选 0:正常显⽰ 1:全亮 2:熄灭 3:⾼亮显⽰ remainSOC integer 可 当前电池剩余电量百分⽐ 单位：% 选 timestamp integer 可 授时时间，更新设备时间以供仪表显⽰ 单位：秒 选 headLight integer 可 ⼤灯的控制, 默认1；0：不控制； 1: 跟随电⻔和光敏（电⻔关，强制关闭；电⻔开，跟 选 随光敏）；2：强制点亮； 3：强制关闭； 4：寻⻋闪灯（闪烁两次：亮灯时执⾏“灭亮灭 亮”，灭灯时执⾏“亮灭亮灭”） socLedType integer 可 当前电量显⽰⽅式 默认：0，0：remainSOC控制（每超过25%亮⼀盏绿灯），1： 选 socLedState控制 socLedState string 可 socLedType为1时⽣效 "0000":全不亮 "1111":全绿灯亮 "2222":全红灯亮 "2000":红灭灭 选 灭 "1100":绿绿灭灭 依次类推 socLedCfg Object 可 呼吸效果配置，具体描述⻅下呼吸效果描述。 选 navInfo Object 可 导航信息，参考导航信息描述。该字段所涉及经纬度坐标均为wgs84坐标系。 选 5.91. 呼吸效果描述 Table 78. 呼吸配置socLedCfg 字段 类型 必 描述 选 breathState integer 可 控制呼吸灯⽅式, 0: 关闭, 1: 以亮周期+暗周期为总周期的单次循环, 2: 以亮周期+暗周期为总 选 周期的⽆限循环 小安科技 lightTime integer 可 控制呼吸灯亮周期 单位：100ms, 默认值10 选 仅限内部使用 darkTime integer 可 控制呼吸灯暗周期 单位：100ms, 默认值10 选 maxBright integer 可 呼吸灯最暗值占最⼤亮度百分⽐， 范围0-100, 默认100 选 minBright integer 可 呼吸灯最亮值占最⼤亮度百分⽐， 范围0-100, 默认0 选 5.92. 导航信息描述 Table 79. 导航消息navInfo 
+
+===== PAGE 122 =====
+
+字段 类型 必 描述 选 origin array 必 [lng, lat], 导航起点坐标，其中lng，lat为经纬度数据，doule类型 选 destination array 必 [lng, lat], 导航终点坐标，其中lng，lat为经纬度数据，doule类型 选 steps array 必 导航路径分段信息数组，按照从起点向终点的⽅向排序，参考路径分段信息描述 选 parkNavi integer 可 0: ⽬的地站点导航，表明最后⼀段分段路径导航提⽰到站点，在仪表上点亮”距离站 选 点“段码。1: 正常导航。 默认为0。 exitNavi integer 可 0: 导航。 1: 取消导航/退出导航。 默认为0 选 yawDistance interger 可 偏航判端距离，单位：⽶，默认值为100⽶。 选 arriveDistance interger 可 到达⽬的地退出导航判断距离，单位：⽶，默认值为20⽶。 选 5.93. 路径分段信息描述 Table 80. 路段消息 字段 类型 必选 描述 roadName string 可选 此路段名称，例如“佳园路”。可⽤于判断两段路是否是同⼀条路。 orientation integer 可选 此路段⾏进⽅向, 例如“东南”。+ 0: 东； 1: 东南； 2: 南； 3: 西南； 4: 西； 5: 西北； 小安科技 6: 北； 7: 东北； 仅限内部使用 action integer 必选 此路段主要动作。 0: ⽆； 1: 直⾏； 2: 右转； 3: 掉头； 4: 左转； polyline array 必选 此路段轨迹点。[[lng1, lat1], [lng2, lat2], … ] NOTE 该字段所涉及经纬度坐标均为wgs84坐标系。 
+
+===== PAGE 123 =====
+
+NOTE 此命令⽤于⻋辆服务端下发给中控端业务信息，中控可将其转发到控制器仪表以显⽰。 保留此命令字段的扩展可能，各字段可选择性填⼊，如输⼊⽆错误，则返回值为中控当前业务信息。 如字段 NOTE 为空，也视为获取中控当前业务信息。 请求消息 小安科技 仅限内部使用 
+
+===== PAGE 124 =====
+
+{ "c":103, "param": { "bikeState": 2, "parkState": 0, "remainMiles": 35, "rideTime": 99, "rideCharge": 99.9, "dashboardLed": 1, "remainSOC": 100, "navInfo": { "parkNavi": 0, "exitNavi": 0, "yawDistance": 100, "origin": [114.434784,30.500384], "destination": [114.405109,30.510382], "steps": [ { "orientation": 4, "roadName": "", "action": 2, "polyline":[ [114.434792,30.500308], [114.434579,30.500291], [114.434579,30.500291], [114.434306,30.500265], [114.434306,30.500265], [114.434002,30.500208] ] }, { "orientation": 5, "roadName": "百合路", "action": 4, "polyline":[ [114.433112,30.502205], [114.4323,30.502266], [114.4323,30.502266], [114.432214,30.502279], [114.432214,30.502279], 小安科技 [114.431727,30.502331], [114.431727,30.502331], [114.431185,30.50237] 仅限内部使用 ] } ] } } } 响应消息 
+
+===== PAGE 125 =====
+
+{ "code": 0, "result": { "bikeState": 2, "parkState": 0, "remainMiles": 35, "rideTime": 99, "rideCharge": 99.9, "dashboardLed": 1, "remainSOC": 100, "parkNavi": 0, "exitNavi": 0, "yawDistance": 100 } } 5.94. 配置智能头盔锁参数(cmd:104) 字段 类型 描述 isBroadcast integer 蓝⽛⼴播开关 0： 蓝⽛不⼴播 1： 蓝⽛⼴播(默认) bleName string 蓝⽛⼴播名称，默认"XA-BHL"，为空则表⽰不更新 bleMAC string 蓝⽛MAC地址，为空则表⽰不更新 isBoundHelmet integer 是否绑定新头盔 0： 不绑定新头盔(默认) 1： 开始绑定新头盔 请求消息 { "c":104, { 小安科技 "isBroadcast": 1, "bleName": "", "bleMAC": "", 仅限内部使用 "isBoundHelmet": 0 } } 响应消息 { "code": 0 } 
+
+===== PAGE 126 =====
+
+5.95. 获取智能头盔锁参数(cmd:105) 字段 类型 描述 isBroadcast integer 蓝⽛⼴播开关 0：蓝⽛不⼴播 1：蓝⽛⼴播(默认) bleName string 蓝⽛⼴播名称，默认"XA-BHL"，为空则表⽰不更新 bleMAC string 蓝⽛MAC地址，为空则表⽰不更新 请求消息 { "c":105 } 响应消息 { "code": 0, "result": { "isBroadcast": 1, "bleName": "", "bleMAC": "" } } 5.96. 获取智能头盔锁数据(cmd:106) 字段 类型 描述 manufacturer string ⼚商名称 model string 头盔锁型号 小安科技 version integer 设备版本号 lockSN string 头盔锁串号 仅限内部使用 helmetSN string 头盔串号 isBLE integer 0:⽆BLE功能, 1:有BLE功能 isRFID integer 0:⽆RFID功能, 1:有RFID功能 isReact integer 0:⽆感应锁销功能, 1:有感应锁销功能 isWearDetect integer 0:⽆头盔佩戴检测功能 ,1:有头盔佩戴检测功能 helmetLock integer 头盔锁逻辑状态 0:解锁 1:上锁 helmetReact integer 头盔磁感应状态 0:⽆头盔 1:有头盔 
+
+===== PAGE 127 =====
+
+helmetPin integer 头盔锁锁销到位 0:解锁位置 1:上锁位置 bleBroadState integer 蓝⽛⼴播 0:停⽌⼴播 1:正在⼴播 rfidState integer RFID读卡状态 0:未读到卡 1:已读到卡 helmetWearState integer 头盔佩戴状态 0:头盔未佩戴 1:头盔已佩戴 tagID string RFID序列号 fault integer 故障信息 bit0: RFID通信故障 bit1: 头盔锁上锁故障 bit2: 头盔锁解锁故障 bit3: 头盔故障 请求消息 { "c":106 } 响应消息 { "code": 0, "result": { "manufacturer": "XAtech", "model": "LH20x", "version": 78593, "lockSN": "", "helmetSN": "", "isBLE": 1, "isRFID": 1, "isReact": 1, "isWearDetect": 1, 小安科技 "helmetLock": 1, "helmetReact": 1, "helmetPin": 1, "bleBroadState": 1, 仅限内部使用 "rfidState": 1, "helmetWearState": 1, "tagID": "", "fault": 0, } } 5.97. 扫描并绑定蓝⽛智能头盔(cmd:107) Table 81. 请求消息 字段 类型 描述 
+
+===== PAGE 128 =====
+
+isUnbound integer 可选，是否解绑并绑定新头盔，是则清空绑定信息，如中控已绑定头盔则必须要携带此字段 mac string 可选，指定绑定新头盔的mac地址，如扫描到则直接绑定，如携带此字段则不再绑定其他头盔 Table 82. 响应消息 字段 类型 描述 name string 绑定成功的头盔蓝⽛名称 mac string 绑定成功的头盔蓝⽛mac地址，或已经绑定过的头盔蓝⽛mac地址 helmets array 如绑定失败则返回扫描到的头盔⼴播信息 name string 扫描到的头盔蓝⽛名称 mac string 扫描到的头盔蓝⽛MAC地址 请求消息 { "c":107, "param": { } } 响应消息 小安科技 仅限内部使用 
+
+===== PAGE 129 =====
+
+//绑定成功，扫描到一个符合协议且信号强度高于其他的蓝牙头盔 { "code": 0, "result": { "name": "SHelmet", "mac": "A2B2D5D4E9E9" } } //绑定失败，已经绑定蓝牙头盔，需要先解绑 { "code": 136, "result": { "mac": "A2B2D5D4E9E9" } } //绑定失败，未检测到蓝牙头盔 { "code": 136, "result": { } } //绑定失败，检测到多个符合条件的蓝牙头盔 { "code": 136, "result": { "helmets": [ { "name": "SHelmet", "mac": "A2B2D5D4E9E9" }, { "name": "SHelmet", "mac": "A2B2D5D4E9F7" } ] } } 小安科技 5.98. 查询蓝⽛智能头盔信息(cmd:108) Table 83. 响应消息 仅限内部使用 字段 类型 描述 event integer 智能头盔状态 * 0:已绑定，智能头盔未检测到佩戴 * 1:已绑定，智能头盔检测到佩戴 * 2:已绑定，未检测到智能头盔蓝⽛⼴播信号，后续参数可省略 * 3:未绑定智能头盔，后续参数 可省略 name string 智能头盔蓝⽛名称 mac string 智能头盔蓝⽛mac地址 
+
+===== PAGE 130 =====
+
+manufacturer integer ⼚商代码，具体定义⻅智能头盔蓝⽛⼴播协议 version integer 智能头盔版本号，如196619 ⇒ 0x03000B ⇒ 3.0.11 soc integer 电量百分⽐, 单位:%, -1表⽰⽆效值 voltage integer 电压值, 单位0.1V, -1表⽰⽆效值 attitude integer 姿态⻆度, 0°(头盔顶向上)~180°(头盔倒放)，单位:°, -1表⽰⽆效值 如头盔不⽀持姿态检测，此字段省略 capacityState integer 电容感应状态，bit0~bit3对应4个电极⽚感应状态 0:未感应，1:感应有效, -1表⽰⽆效值 如头盔不⽀持电容感应检测，此字段省略 infraredState integer 红外感应状态，0:未感应，1:感应有效, -1表⽰⽆效值 如头盔不⽀持红外感应检测，此字段省略 stressState integer 压⼒薄膜感应状态，0:未感应，1:感应有效, -1表⽰⽆效值 如头盔不⽀持压⼒薄膜感应检测，此字段省略 fault integer 故障状态 * bit0:姿态传感器 0:正常，1:故障 * bit1:电容感应 0:正常，1:故障 * bit2:红外距离感应 0:正常，1:故障 * bit3:压⼒薄膜 0:正常，1:故障 * bit4~7:预留(默认0) 请求消息 { "c":108, "param": { } } 响应消息 小安科技 仅限内部使用 
+
+===== PAGE 131 =====
+
+{ "code": 0, "result": { "event": 1, "name": "SHelmet", "mac": "A2B2D5D4E9E9", "manufacturer": 1, "version": 196619, "soc": 100, "voltage": 42, "attitude": 0, "capacityState": 3, "infraredState": 1, "stressState": 0, "fault": 0, } } 5.99. 查询和配置超载模块载重数值(cmd:109) Table 84. 请求消息（不带字段即为查询，带字段即为配置加查询） 字段 类型 描述 resetZeroADC integer 是否重置超载模块零重量数值（去⽪），为1时更新超载模块内零重量对应的采样值（中控本 ⾝也具有⾃动去⽪逻辑），默认0 updateBikeWeight integer 是否更新中控中的⻋⾝⾃重数值，脚撑停放去⽪后使⻋辆直⽴，使⽤此命令更新中控内的⻋ ⾝⾃重，默认0 updateBikeFactor integer 是否更新中控中的⻋型系数数值，得到⻋⾝⾃重后，已知体重的⽤⼾正常坐到⻋上后使⽤此 命令更新中控内的⻋型系数，需搭配userWeight使⽤，默认0 userWeight integer updateBikeFactor为1时，作为计算⻋型系数的⽤⼾体重，默认0 Table 85. 响应消息 字段 类型 描述 小安科技 userWeight integer ⽤⼾体重userWeight = (damperPressure - bikeWeight) * bikeFactor，单位kg damperPressure integer 减震压⼒，单位kg 仅限内部使用 rawADC integer 超载模块原始采样值 overload object 超载模块内的模块标定系数 zeroADC integer 超载模块重量为0对应的原始值 firstWeight integer 标定机标定阶段第⼀段重量，单位kg firstADC integer 标定机标定阶段第⼀段原始值 secondWeight integer 标定机标定阶段第⼆段重量，单位kg secondADC integer 标定机标定阶段第⼆段原始值 
+
+===== PAGE 132 =====
+
+thirdWeight integer 标定机标定阶段第三段重量，单位kg thirdADC integer 标定机标定阶段第三段原始值 fourthWeight integer 标定机标定阶段第四段重量，单位kg fourthADC integer 标定机标定阶段第四段原始值 fifthWeight integer 标定机标定阶段第五段重量，单位kg fifthADC integer 标定机标定阶段第五段原始值 bike object 中控内的⻋辆标定系数 bikeWeight integer ⻋⾝⾃重，单位kg，默认0 bikeFactor integer ⻋型系数，默认1 version string 超载检测模块版本号 Weight object 新版超载减震信息（ovldtype = 6时显⽰） version string 超载检测模块版本号 event integer 超载检测模块状态 temperature integer 减震温度，单位0.1℃ weight integer 减震测量重量，单位0.1kg TOF object 新版超载TOF模块信息（ovldtype = 6时显⽰） version string TOF模块版本号 event integer TOF模块状态 distance integer 距离传感器数值，单位：cm 请求消息 小安科技 //查询超载模块载重数值 { 仅限内部使用 "c":109, "param": { } } 响应消息 
+
+===== PAGE 133 =====
+
+{ "code": 0, "result": { "userWeight": 60, "damperPressure": 70, "rawADC": 87643000, "overload": { "zeroADC": 87520000, "firstWeight": 30, "firstADC": 87530000, "secondWeight": 60, "secondADC": 87540000, "thirdWeight": 90, "thirdADC": 87550000, "fourthWeight": 120, "fourthADC": 87560000, "fifthWeight": 150, "fifthADC": 87570000, }, "bike": { "bikeWeight": 20, "bikeFactor": 1.2 }, "version": "1.2.0" } } 请求消息 //去皮操作，重置超载模块零重量数值 { "c":109, "param": { "resetZeroADC": 1 } } 响应消息 小安科技 仅限内部使用 
+
+===== PAGE 134 =====
+
+{ "code": 0, "result": { "userWeight": 0, "damperPressure": 0, //需在可认为减震上压力为0时才能下发去皮指令 "rawADC": 87640000, "overload": { "zeroADC": 87640000, //去皮后更新超载模块中的此数据 "firstWeight": 30, "firstADC": 87530000, "secondWeight": 60, "secondADC": 87540000, "thirdWeight": 90, "thirdADC": 87550000, "fourthWeight": 120, "fourthADC": 87560000, "fifthWeight": 150, "fifthADC": 87570000, }, "bike": { "bikeWeight": 20, "bikeFactor": 1.2 }, "version": "1.2.0" } } 请求消息 //更新中控中的车身自重数值 { "c":109, "param": { "updateBikeWeight": 1 } } 响应消息 小安科技 仅限内部使用 
+
+===== PAGE 135 =====
+
+{ "code": 0, "result": { "userWeight": 0, "damperPressure": 30, "rawADC": 87650000, "overload": { "zeroADC": 87640000, "firstWeight": 30, "firstADC": 87530000, "secondWeight": 60, "secondADC": 87540000, "thirdWeight": 90, "thirdADC": 87550000, "fourthWeight": 120, "fourthADC": 87560000, "fifthWeight": 150, "fifthADC": 87570000, }, "bike": { "bikeWeight": 30, //脚撑停放去皮后使车辆直立，使用此命令更新中控内的车身自重 "bikeFactor": 1.2 }, "version": "1.2.0" } } 请求消息 //更新中控中的车型系数数值 { "c":109, "param": { "updateBikeFactor": 1, "userWeight": 60 } } 小安科技 响应消息 仅限内部使用 
+
+===== PAGE 136 =====
+
+{ "code": 0, "result": { "userWeight": 60, //与输入一致 "damperPressure": 80, "rawADC": 87690000, "overload": { "zeroADC": 87640000, "firstWeight": 30, "firstADC": 87530000, "secondWeight": 60, "secondADC": 87540000, "thirdWeight": 90, "thirdADC": 87550000, "fourthWeight": 120, "fourthADC": 87560000, "fifthWeight": 150, "fifthADC": 87570000, }, "bike": { "bikeWeight": 30, "bikeFactor": 1.2 //得到车身自重后，已知体重的用户正常坐到车上后使用此命令更新中控内的车型系数 }, "version": "1.2.0" } } 5.100. 设置千寻服务端密钥(cmd:110) Table 86. 请求消息 字段 类型 描述 appkey string 应⽤标识AK appsecret string 应⽤密钥AS Table 87. 响应消息 字段 类型 描述 小安科技 value integer 设置成功 仅限内部使用 请求消息 { "c":110, "param": { "appkey": "A48g2hllg5t2", "appsecret":"e493cc3de0f1dc56" } } 响应消息 
+
+===== PAGE 137 =====
+
+//设置成功 { "code": 0, } 5.101. 远程监听串⼝指令(cmd:111) Table 88. 请求消息 字段 类型 描述 recordCmd integer 必填，监听指令命令字: 1:开始监听串⼝数据，此时uartPort、 recordTime⽣效 2:获取监听串⼝数据 recordPort integer 必填，要监听的串⼝(可能存在监听 BMS同时也收到控制器的消息的情况， 与硬件结构相关): 1: BMS 4: 后轮锁 5: 电池仓锁 6: RFHelmetLock 7: 笃远摄像头 16: 控制器 19: 超载检测模块 48: 德图摄像头 160: 宏溥脚撑 255: RFID recordTime integer 可选，记录串⼝发送接收消息的时间， 单位[秒]，(默认5，范围0~10) NOTE 接收到该指令后，中控将记录⽬标串⼝上发送和接收的串⼝信息 小安科技 Table 89. 响应消息result 字段 类型 描述 仅限内部使用 recordCmd integer 监听指令命令字 recordPort integer 要监听的串⼝号 recordTime integer 记录串⼝发送接收消息的时间 startTimestamp integer 开始监听串⼝数据时，返回开始监听的时间戳 recordLog string 获取监听串⼝数据时，返回记录的发送和接收的串⼝⽇志，如"1640669897 SEND: AA5510100020\r\n1640669897 RECV: AA551010010021\r\n" 请求消息 
+
+===== PAGE 138 =====
+
+//先开始监听 { "c":111, "param":{ "recordCmd":1, "recordPort":16, "recordTime":5 } } 响应消息 //开始监听成功 { "code":0, "result": { "recordCmd":1, "recordPort":16, "recordTime":5, "startTimestamp":1640669897 } } 请求消息 //再获取监听记录 { "c":111, "param":{ "recordCmd":2 } } 响应消息 { 小安科技 "code":0, "result": { "recordLog": "1640669897 SEND: AA5510100020\r\n1640669897 RECV: AA551010010021\r\n" 仅限内部使用 } } 5.102. 远程调试串⼝指令(cmd:112) 此命令作为外设⼚家调试新功能，或⻋⼚校准等场景下使⽤。 注意不可作为线上运营常规⼿段，否则可能影响通信总线上其他外设正常运⾏，严重可能导致⻋辆骑⾏故障等。 Table 90. 请求消息 字段 类型 描述 
+
+===== PAGE 139 =====
+
+debugCmd integer 必填，调试指令命令字: 1:调试发送并等待串⼝数据，⽬标串⼝ 的主程序逻辑停⽌⼯作，此时 debugPort、timeout⽣效 hexData string 必填，发送到串⼝的Hex数据，⽐ 如"AA5510100020" debugPort integer 必填，要调试的串⼝: 1: BMS 4: 后轮锁 5: 电池仓锁 6: RFHelmetLock 7: 笃远摄像头 16: 控制器 19: 超载检测模块 48: 德图摄像头 160: 宏溥脚撑 255: RFID timeout integer 可选，⽬标串⼝接收消息的最⻓时间， 单位[秒]，(默认5，范围0~10，需注意 服务器端的接收超时判断) 接收该指令后，⽬标串⼝的主程序逻辑停⽌⼯作； NOTE ⽬标串⼝发送数据后并等待接收数据，如收到数据则⽴即回复响应，如超时未收到数据也回复响应； 回复该指令后，⽬标串⼝的主程序逻辑恢复⼯作； Table 91. 响应消息result 字段 类型 描述 debugLog string 返回调试阶段内记录的发送和接收的串⼝⽇志，如"1640669897 SEND: AA5510100020\r\n1640669899 RECV: AA551010010021\r\n"，其中1640669897为unix时间戳， SEND:后为发送的串⼝数据，RECV:后为接收的串⼝数据。 小安科技 请求消息 仅限内部使用 //开始调试并发送串口消息 { "c":112, "param":{ "debugCmd":1, "hexData":"AA5510100020", "debugPort":16, "timeOut":5 } } 响应消息 
+
+===== PAGE 140 =====
+
+{ "code":0, "result": { "debugLog": "1640669897 SEND: AA5510100020\r\n1640669899 RECV: AA551010010021\r\n" } } 5.103. 临时状态触发指令(cmd:113) Table 92. 请求消息 字段 类型 描述 stateCmd integer 状态指令 1: 压⼒薄膜超载检测状态 timeout integer 状态保持时间，单位秒，默认60 NOTE 接收该指令后，中控进⼊指定的特殊状态，并持续指定时间后退出。 NOTE 压⼒薄膜超载检测状态：中控实时检测鞍座压⼒薄膜开关状态，并通过⽹络Bin.72指令实时反馈触点状态。 请求消息 //开始进入鞍座压力检测状态，持续60秒 { "c":113, "param":{ "stateCmd":1, "timeOut":60 } } 响应消息 小安科技 { "code":0 } 仅限内部使用 5.104. 获取流量统计信息(cmd:114) Table 93. 请求消息 字段 类型 描述 token string 固定为"Xiaoan"，否则不回复响应字段 Table 94. 响应消息result 字段 类型 描述 
+
+===== PAGE 141 =====
+
+month integer 本⽉总流量字节数 Tsend integer 本⽉TCP发送字节数 Trecv integer 本⽉TCP接收字节数 Usend integer 本⽉UDP发送字节数 Urecv integer 本⽉UDP接收字节数 Http integer 本⽉HTTP下载字节数 Bin2 integer 本⽉bin2消息字节数 （bin68等依此类推） Json34 integer 本⽉json34消息字节数 （json103等依此类推） today integer 今天流量字节数 yesterday integer 昨天流量字节数 lastMonth integer 上⽉总流量字节数 请求消息 { "c": 114 } 响应消息 { "code": 0 } 请求消息 小安科技 { "c": 114, "param": { 仅限内部使用 "token": "Xiaoan" } } 响应消息 
+
+===== PAGE 142 =====
+
+{ "code": 0, "result": { "month": 31457280, "Tsend": 10000, "Trecv": 10000, "Usend": 10000, "Urecv": 10000, "Http": 10000, "Bin2": 10000, "Bin68": 10000, "Bin70": 10000, "Json34": 10000, "Json103": 10000, "today": 10000, "yesterday": 10000, "lastMonth": 10000 } } 5.105. 设置⻋辆附近站点信息 (cmd:115) Table 95. 请求消息 字段 类型 必 描述 选 parkSiteType integer 必 站点类型，默认1，对应bit位为1则意味着衡量相应的还⻋条件，如 选 0b1011→11，对应GPS+RFID+90度 bit0: GPS围栏 bit1: RFID bit2: 蓝⽛道钉 bit3: 90度 bit4: 头盔锁 bit5: 脚撑 bit6: 摄像头 parkSiteGps array 必 站点描述定位点数组，具体格式⻅⽰例 小安科技 选 parkAngleStd integer 可 站点类型包含90度时⽣效，停⻋⻆度标准值，含义为180±5中的180 仅限内部使用 选 parkAngleThs integer 可 站点类型包含90度时⽣效，停⻋⻆度误差范围值，含义为180±5中的5 选 parkTbeaconThs integer 可 站点类型包含蓝⽛道钉时⽣效，允许停⻋的蓝⽛道钉阈值，单位-dbm 选 parkLedMode integer 可 停⻋按钮P灯⼯作模式，取值范围0:关闭，1:常亮，2:闪烁，默认1，亦即当满⾜站 选 点条件后P灯常亮有效时⻓ 
+
+===== PAGE 143 =====
+
+parkLedTime integer 可 随还有效时⻓，单位：秒，范围0~60 选 parkHelmetSig integer 可 parkSiteType中bit4为1时⽣效，头盔锁信号检测模式，0：react和lock信号都检 选 测（四芯头盔锁只检测lock信号），1：只检测react信号，2：react和lock信号都 不检测 parkCameraReqAngle integer 可 站点类型包含摄像头时⽣效，摄像头允许的还⻋⻆度，默认20，范围0~30° 选 此命令⽤于中控上报从运动到静⽌信息时，服务端下发给中控端附近的站点信息（如过远可不上报），中控 NOTE 利⽤此信息实时计算是否满⾜还⻋条件。 请求消息 { "c":115, "param": { "parkSiteType": 1, "parkSiteGps": [ [114.123456, 30.123456], [114.123457, 30.123456], [114.123457, 30.123457], [114.123456, 30.123457] ], "parkLedMode": 1, "parkLedTime": 60 } } 响应消息 { "code": 0 } 小安科技 5.106. 查询和设置蓝⽛嗅探规则 (cmd:116) Table 96. 请求消息（不带字段即为查询，带字段即为设置） 仅限内部使用 字段 类型 描述 rules array 蓝⽛扫描规则数组 rule string 蓝⽛扫描规则名，必填，建议以品牌英⽂命名 name string ⼴播名称关键词，选填，名称中包含即视为命中，如后续出现规则冲突可考虑使⽤正则规避 uuid string ⼴播uuid，选填，必须完全匹配才视为命中 请求消息 
+
+===== PAGE 144 =====
+
+{ "c":116, "param": { "rules": [ { "rule":"HALUO", "name":"HB", "uuid":"01000A18" }, { "rule":"QINGJU", "name":"ROADBIT" }, { "rule":"MEITUAN", "name":"mobike" }, { "rule":"TBIT", "name":"TBIT" }, { "rule":"XIAOAN", "name":"XiaoanTech" } ] } } 响应消息 { "code": 0 } 请求消息 小安科技 { "c":116 } 仅限内部使用 响应消息 
+
+===== PAGE 145 =====
+
+{ "code": 0, "result": { "rules": [ { "rule":"HALUO", "name":"HB", "uuid":"01000A18" }, { "rule":"QINGJU", "name":"ROADBIT" }, { "rule":"MEITUAN", "name":"mobike" }, { "rule":"TBIT", "name":"TBIT" }, { "rule":"XIAOAN", "name":"XiaoanTech" } ] } } 5.107. 查询蓝⽛嗅探扫描结果 (cmd:117) Table 97. 请求消息 字段 类型 描述 statMethod integer 结果统计⽅式，选填，默认0 0：实时静态扫描结果 1：昨⽇0点到现在所有的扫描统计结果 默认0 小安科技 Table 98. 响应消息 仅限内部使用 字段 类型 描述 statMethod integer 结果统计⽅式 {rule} array 蓝⽛扫描规则名，对应116中设置的嗅探规则 {mac} string 本条蓝⽛扫描规则命中的蓝⽛mac地址 请求消息 
+
+===== PAGE 146 =====
+
+{ "c": 117 } 响应消息 { "code": 0, "result": { "statMethod": 0, "HALUO": [ "012345678901" ], "XIAOAN": [ "012345678910", "012345678911" ] } } 5.108. 设置蚂蚁链信息 (cmd:118) 请求消息 请求消息不带字段则视为查询 字段 类型 描述 antDataType integer 蚂蚁链数据类型，设备修改后保存，默认0： 0：⽆蚂蚁链功能 1：开启蚂蚁链双通道功能，即设备上电后登录到蚂蚁服务器，并实时上报数据到蚂蚁服务器 2：开启蚂蚁链混合通道功能，即设备上电后登录到蚂蚁服务器，并将混合通道数据通过bin68上 报到⼩安服务器进⾏保存 3：开启蚂蚁链混合通道注册功能，即设备上电后登录到蚂蚁服务器即可，后续⽆需传输数据 assetID string 资产ID，由租⼾ID和⻋架ID构成，⻓度不超过64； 如租⼾ID为dianlv，⻋架ID为228322116017966，则资产ID为dianlv-228322116017966； 小安科技 此字段为空字符串则意味着解绑，服务端需注意，旧设备解绑未成功的情况下，同资产ID不可设 置绑定到新设备。 仅限内部使用 assetType string 资产类型，由资产类型码和资产型号构成，⻓度不超过64； 资产类型码由蚂蚁确定，常⻅的有1012：单⻋；1013：电单⻋； 资产型号由客⼾输⼊，如Q20； 则资产类型为1013-Q20。 Table 99. 响应消息 字段 类型 描述 antDataType integer 设备当前蚂蚁链数据 assetID 类型 
+
+===== PAGE 147 =====
+
+string 设备当前资产 assetType string ID 设备当前资产类 antDataState integer 设备当前蚂蚁链功能状态，0：未注册，1：注册成功，2： 型 正常上报数据中 设置请求消息 { "c": 118, "param": { "antDataType": 1, "assetID": "dianlv-228322116017966", "assetType": "1013-Q20" } } 响应消息 { "code": 0, "result": { "antDataType": 1, "assetID": "dianlv-228322116017966", "assetType": "1013-Q20" } } 查询请求消息 { "c": 118 } 响应消息 小安科技 { "code": 0, 仅限内部使用 "result": { "antDataType": 1, "assetID": "dianlv-228322116017966", "assetType": "1013-Q20" } } 5.109. 查询和配置超载模块通⽤命令(cmd:119) Table 100. 请求消息（带字段即为配置，不带字段即为查询） 字段 类型 描述 
+
+===== PAGE 148 =====
+
+isOvldEnable integer [超载通⽤]1：开启超载模块，0：关闭超载模块 isPreventRushEnable integer [超载通⽤]1：使能防⻜⻋功能，0：失能 isResetPeelEnable integer [超载通⽤]1：使能重新去⽪标定，0：失能 isOverWeightEnable integer [电机超载专⽤]1：使能超重功能检测开关，0：失能 isOverWeightPowerOff integer [电机超载专⽤]1：使能超重功能关联断电，0：失能 isStaticOverLoadEnable integer [电机超载专⽤]1：使能静⽌状态下超载功能开关，0：失能 isStaticOverLoadPowerOff integer [电机超载专⽤]1：使能静⽌状态下超载关联断电，0：失能 isMotorialOverLoadEnable integer [电机超载专⽤]1：使能运⾏状态下超载功能检测，0：失能 overWeightThs integer [重量超载通⽤]重⼒感应超重阈值，单位kg，设置为0含义为保持原值 overLoadThs integer [重量超载通⽤]重⼒感应超载阈值，单位kg，设置为0含义为保持原值 updateBikeFactor integer [重量超载通⽤]使能以当前重量标定系数，单位kg Table 101. 响应消息 isOvldEnable integer 1：开启超载模块，0：关闭超载模块 isResetPeelEnable integer 1：使能重新去⽪标定，0：失能 isOverWeightEnable integer 1：使能超重功能检测开关，0：失能 isOverWeightPowerOff integer 1：使能超重功能关联断电，0：失能 isStaticOverLoadEnable integer 1：使能静⽌状态下超载功能开关，0：失能 isStaticOverLoadPowerOff integer 1：使能静⽌状态下超载关联断电，0：失能 isMotorialOverLoadEnable integer 1：使能运⾏状态下超载功能检测，0：失能 isPreventRushEnable integer 1：使能防⻜⻋功能，0：失能 小安科技 isResetPeelSuccess integer 1：重⼒感应去⽪标定成功，0：标定失败 overWeightThs integer 重⼒感应超重阈值，单位kg，控制器默认150 仅限内部使用 overLoadThs integer 重⼒感应超载阈值，单位kg，控制器默认30 peelWeightThs integer 空⻋去⽪成功后的阈值，单位0.1kg bikeFactor float 重量标定成功后的⻋型系数，默认1.0 请求消息 
+
+===== PAGE 149 =====
+
+//查询超载模块载重数值 { "c":119, "param": { } } 响应消息 { "code": 0, "result": { "isOvldEnable": 1, "isResetPeelEnable": 0, "isOverWeightEnable": 1, "isStaticOverLoadEnable": 1, "isMotorialOverLoadEnable": 1, "isPreventRushEnable": 1, "isResetPeelSuccess": 1, "overWeightThs": 150, "overLoadThs": 30, "peelWeightThs": 10 } } 请求消息 //去皮操作 { "c":109, "param": { "isOvldEnable": 1, "isResetPeelEnable": 1, "isOverWeightEnable": 1, "isStaticOverLoadEnable": 1, "isMotorialOverLoadEnable": 1, 小安科技 "isPreventRushEnable": 1, "overWeightThs": 0, "overLoadThs": 0 } 仅限内部使用 } 响应消息 
+
+===== PAGE 150 =====
+
+{ "code": 0, "result": { "isOvldEnable": 1, "isResetPeelEnable": 1, "isOverWeightEnable": 1, "isStaticOverLoadEnable": 1, "isMotorialOverLoadEnable": 1, "isPreventRushEnable": 1, "isResetPeelSuccess": 1, "overWeightThs": 150, "overLoadThs": 30, "peelWeightThs": 20 } } 5.110. 设置和查询apn规则(cmd:120) 请求信息不带字段或param为空，意为查询当前apn规则。 Table 102. 请求和响应消息格式 字段 类型 描述 default_apn object 默认apn规则，如不为空则优先于plmn_apn⽣效 apn string apn字符串，填空则意为清空默认apn规则 username string apn⽤⼾名，如⽆可填空 password string apn密码，如⽆可填空 plmn_apn array plmn_apn规则数组，当默认apn规则为空后⽣效，意为匹配当前sim卡的plmn信息，匹配到后则 相应apn规则⽣效 plmn string mcc+mnc组成的识别码字符串 apn string apn字符串，填空则意为清空当前plmn对应的apn规则 username string apn⽤⼾名，如⽆可填空 小安科技 password string apn密码，如⽆可填空 仅限内部使用 如果default_apn，和对应的plmn_apn都为空，则设备将以空apn进⾏注⽹； NOTE 如果default_apn为空，对应的plmn_apn不为空，则设备将以sim卡plmn对应的apn进⾏注⽹； 如果default_apn不为空，则设备将以默认apn进⾏注⽹； 注意apn设置不当可能导致设备⽹络连接断开，需确认后再设置； IMPORTANT 如万⼀设置错误，可通过蓝⽛指令设置默认apn规则以修复； 查询apn请求消息 
+
+===== PAGE 151 =====
+
+{ "c":120, "param": { } } 设置默认apn请求消息 { "c":120, "param": { "default_apn": { "apn": "cmnet", "username": "", "password": "" } } } 设置plmn_apn请求消息 { "c":120, "param": { "plmn_apn": [ { "plmn": "46000", "apn": "cmnet", "username": "", "password": "" } ] } } 小安科技 响应消息 仅限内部使用 
+
+===== PAGE 152 =====
+
+{ "code": 0, "result": { "default_apn": { "apn": "cmnet", "username": "", "password": "" }, "plmn_apn": [ { "plmn": "46000", "apn": "cmnet", "username": "", "password": "" }, { "plmn": "50502", "apn": "Internet", "username": "", "password": "" } ] } } 5.111. 触发播放动态语⾳指令(cmd:121) 设备内置固定语料或动态语料⽂件后，可⽤此命令触发播放动态语⾳。 Table 103. 请求消息 字段 类型 描述 type integer 动态语⾳类型（如类型不⽀持则返回错 误码）： 0：X2动态费⽤语⾳（可以⼀键还⻋ 了，当前费⽤XX元，还⻋不收罚⾦） value double array 数字语料输⼊数组，可⽀持同⼀句语⾳ 小安科技 中有多个动态数字 volume integer 语⾳⾳量<1,100>, 可选，如果⽆该字 段，默认100 仅限内部使用 NOTE 如需要增加动态语⾳⽂案类型，需要向⼩安科技硬件中⼼发起申请，以保证中控固件⽀持。 请求消息 
+
+===== PAGE 153 =====
+
+//播放“可以一键还车了，当前费用12.3元，还车不收罚金” { "c":121, "param":{ "type":0, "value":[12.3] } } 响应消息 { "code":0 } 请求消息 //超出已支持的动态语音类型 { "c":121, "param":{ "type":100, "value":[12.3] } } 响应消息 { "code":114 } 5.112. 触发设备上传⽂件指令(cmd:122) 本指令⽤于触发设备上传本地⽂件到云端，可供研发下载后分析问题。 小安科技 Table 104. 请求消息 字段 类型 描述 仅限内部使用 mode integer 要触发上传的⽂件类型（如类型不⽀持 则返回错误码）： 0：将本地⿊盒⽇志上传到http服务器 请求消息 { "c":122, "param":{ "mode":0 } } 
+
+===== PAGE 154 =====
+
+响应消息 { "code":0 } 5.113. 精准电量电压曲线设置指令(cmd:123) 请求信息不带字段或param为空，意为查询当前电压曲线信息。 Table 105. 请求消息 字段 类型 描述 type integer 电池电压曲线类型值，以便于标识和查 询，由服务端⾃⾏维护类型与电池曲线 的对应关系 SOH integer 电池健康度，⽤于估算剩余⾥程 voltage integer array 电压曲线数组，单位mV percent integer array 电量百分⽐曲线数组，其⻓度需要与电 压曲线数组严格⼀致，否则返回错误 NOTE 在运营过程中，如发现电池衰减过⼤，建议服务端及时调整电压与电量百分⽐的对应关系。 请求消息 { "c":123, "param":{ "type":3, "SOH":100, "voltage":[48000,50300], "percent":[50,100] } 小安科技 } 响应消息 仅限内部使用 { "code":0, "param":{ "type":3, "SOH":100, "voltage":[48000,50300], "percent":[50,100] } } 请求消息 
+
+===== PAGE 155 =====
+
+{ "c":123 } 响应消息 { "code":0, "param":{ "type":3, "SOH":100, "voltage":[48000,50300], "percent":[50,100] } } Version 2.24 Last updated 2025-08-21 17:06:29 +0800 小安科技 仅限内部使用 

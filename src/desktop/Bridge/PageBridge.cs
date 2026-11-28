@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+using Linkbus.DesktopHost.Serial;
+using Linkbus.DesktopHost.Services;
+using Microsoft.Web.WebView2.Core;
+
+namespace Linkbus.DesktopHost.Bridge;
+
+/// <summary>
+/// 把页面发往 8765 桥的 fetch 请求在进程内处理：按路径路由到 SerialHost / SystemInfo。
+/// </summary>
+public sealed class PageBridge
+{
+    private readonly CoreWebView2 _core;
+    private readonly SerialHost _serial;
+    private readonly Dispatcher _dispatcher;
+
+    public PageBridge(CoreWebView2 core, SerialHost serial, Dispatcher dispatcher)
+    {
+        _core = core;
+        _serial = serial;
+        _dispatcher = dispatcher;
+    }
+
+    public void Attach()
+    {
+        _core.WebMessageReceived += OnWebMessageReceived;
+    }
+
+    private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (!Uri.TryCreate(e.Source, UriKind.Absolute, out var source) ||
+            source.Scheme != "https" || source.Host != "app.local" || !source.IsDefaultPort)
+        {
+            return;
+        }
+        string json;
+        try
+        {
+            json = e.WebMessageAsJson;
+        }
+        catch
+        {
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            var response = Handle(json);
+            if (response is null) return;
+            _dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    _core.PostWebMessageAsJson(response);
+                }
+                catch
+                {
+                    // 页面已导航或销毁时忽略
+                }
+            }));
+        });
+    }
+
+    private string? Handle(string json)
+    {
+        string id;
+        string method;
+        string path;
+        string query;
+        JsonElement? body;
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+            if (!root.TryGetProperty("channel", out var channel) || channel.GetString() != "serial-host") return null;
+            id = root.TryGetProperty("id", out var idElement) ? idElement.GetString() ?? "" : "";
+            method = root.TryGetProperty("method", out var methodElement)
+                ? (methodElement.GetString() ?? "GET").ToUpperInvariant()
+                : "GET";
+            path = root.TryGetProperty("path", out var pathElement) ? pathElement.GetString() ?? "" : "";
+            query = root.TryGetProperty("query", out var queryElement) ? queryElement.GetString() ?? "" : "";
+            body = root.TryGetProperty("body", out var bodyElement) && bodyElement.ValueKind == JsonValueKind.Object
+                ? bodyElement
+                : null;
+
+            // JsonDocument 释放后 JsonElement 失效，这里在作用域内完成路由
+            var (status, payload) = Route(method, path, query, body);
+            return BuildResponse(id, status, payload);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private (int status, object payload) Route(string method, string path, string query, JsonElement? body)
+    {
+        try
+        {
+            if (method == "GET" && path == "/api/serial/status")
+            {
+                var sinceRx = ParseQueryLong(query, "sinceRx");
+                var sinceEvent = ParseQueryLong(query, "sinceEvent");
+                return (200, _serial.Snapshot(sinceRx, sinceEvent));
+            }
+            if (method == "GET" && path == "/api/serial/scan")
+            {
+                return (200, _serial.Rescan());
+            }
+            if (path == "/api/system/info")
+            {
+                return (200, SystemInfo.Get());
+            }
+            if (method == "GET" && path == "/api/upgrade/capabilities")
+            {
+                return (200, new Dictionary<string, object?>
+                {
+                    ["productionEnabled"] = false,
+                    ["hardwareVerified"] = false,
+                    ["identityReadAvailable"] = false,
+                    ["executeAvailable"] = false,
+                    ["code"] = "UPGRADE_NOT_RELEASED",
+                    ["reason"] = "桌面宿主尚未接入已完成实机验证的协议升级服务",
+                });
+            }
+            if (method == "POST" && path == "/api/upgrade/execute")
+            {
+                return (409, new Dictionary<string, object?>
+                {
+                    ["code"] = "UPGRADE_NOT_RELEASED",
+                    ["reason"] = "固件升级未放行，未向串口发送任何升级数据",
+                    ["recommendation"] = "完成协议字段核对、身份读取、升级状态机实现和隔离设备实测后再启用",
+                });
+            }
+            if (method == "POST" && path == "/api/serial/connect")
+            {
+                return (200, _serial.Configure(ReadConfig(body)));
+            }
+            if (method == "POST" && path == "/api/serial/disconnect")
+            {
+                return (200, _serial.Disconnect());
+            }
+            if (method == "POST" && path == "/api/serial/write")
+            {
+                var data = ReadWritePayload(body);
+                if (body is not { } target ||
+                    !target.TryGetProperty("connectedAt", out var stamp) || !stamp.TryGetInt64(out var connectedAt) ||
+                    connectedAt <= 0 || ReadString(target, "port", "") is not { Length: > 0 } port)
+                {
+                    throw new InvalidOperationException("发送请求缺少串口连接标识");
+                }
+                var avoid = body is { } b && b.TryGetProperty("avoid", out var avoidElement) && avoidElement.ValueKind == JsonValueKind.True;
+                var idleMs = body is { } b2 ? ReadInt(b2, "idleMs", 100) : 100;
+                var maxWaitMs = body is { } b3 ? ReadInt(b3, "maxWaitMs", 2000) : 2000;
+                return (200, _serial.Write(data, avoid, idleMs, maxWaitMs, port, connectedAt));
+            }
+            return (404, new Dictionary<string, object?> { ["error"] = "未知接口" });
+        }
+        catch (Exception ex)
+        {
+            return (400, new Dictionary<string, object?> { ["error"] = ex.Message });
+        }
+    }
+
+    private static string BuildResponse(string id, int status, object payload)
+    {
+        var envelope = new Dictionary<string, object?>
+        {
+            ["channel"] = "serial-host-response",
+            ["id"] = id,
+            ["ok"] = status < 400,
+            ["status"] = status,
+            ["body"] = payload,
+        };
+        return JsonSerializer.Serialize(envelope);
+    }
+
+    private static long ParseQueryLong(string query, string key)
+    {
+        foreach (var part in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=', 2);
+            if (pair.Length == 2 && pair[0] == key && long.TryParse(pair[1], out var value))
+            {
+                return value;
+            }
+        }
+        return 0;
+    }
+
+    private static SerialConfig ReadConfig(JsonElement? body)
+    {
+        if (body is not { } element)
+        {
+            return new SerialConfig("", 9600, 8, "1", "无", "无");
+        }
+        return new SerialConfig(
+            ReadString(element, "port", ""),
+            ReadInt(element, "baud", 9600),
+            ReadInt(element, "dataBits", 8),
+            ReadString(element, "stopBits", "1"),
+            ReadString(element, "parity", "无"),
+            ReadString(element, "flow", "无"));
+    }
+
+    private static byte[] ReadWritePayload(JsonElement? body)
+    {
+        if (body is not { } element || !element.TryGetProperty("data", out var data)
+            || data.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidOperationException("发送数据必须是非空字节数组");
+        }
+        var list = new List<byte>();
+        foreach (var item in data.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var value) || value < 0 || value > 255)
+            {
+                throw new InvalidOperationException("发送数据必须是非空字节数组");
+            }
+            list.Add((byte)value);
+        }
+        if (list.Count is 0 or > 261)
+        {
+            throw new InvalidOperationException("发送数据必须是非空字节数组");
+        }
+        return list.ToArray();
+    }
+
+    private static string ReadString(JsonElement element, string name, string fallback)
+    {
+        if (!element.TryGetProperty(name, out var value)) return fallback;
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString() ?? fallback,
+            JsonValueKind.Number => value.GetRawText(),
+            _ => fallback,
+        };
+    }
+
+    private static int ReadInt(JsonElement element, string name, int fallback)
+    {
+        if (!element.TryGetProperty(name, out var value)) return fallback;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)) return number;
+        if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out var parsed)) return parsed;
+        return fallback;
+    }
+}
