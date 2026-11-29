@@ -13,6 +13,7 @@
   let firmwareIdentityBefore = null;
   let firmwareIdentityAfter = null;
   let firmwareFailure = null;
+  let firmwareFileRequest = 0;
   const parameterDrafts = new Map();
   const parameterWriteStatus = new Map();
   const batchRecords = [];
@@ -32,6 +33,7 @@
   }
 
   function resetWorkspaceContext() {
+    firmwareFileRequest++;
     selected = 0;
     parameterDrafts.clear();
     parameterWriteStatus.clear();
@@ -56,9 +58,11 @@
   }
 
   function syncProtocolSelectors(family) {
+    const libraryChanged = $('libraryProtocol').value !== family;
     for (const id of ['protocol', 'libraryProtocol', 'debugProtocol', 'serviceProtocol']) {
       if ($(id).value !== family) $(id).value = family;
     }
+    if (libraryChanged) $('libraryProtocol').dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   function reconcileRuntime(runtime) {
@@ -390,6 +394,9 @@
   }
 
   async function inspectFirmwareFile(file) {
+    const request = ++firmwareFileRequest;
+    const runtime = runtimeSession();
+    const contextKey = `${sessionProtocol(runtime)}|${runtime.profile || runtime.detectedProfile || ''}|${runtime.connectionGeneration ?? 0}`;
     firmwareFile = file || null;
     if (!file) {
       globalThis.LinkbusRuntime?.publish?.({ upgradeDraft: null, upgradeDrafts: [] });
@@ -398,6 +405,9 @@
       return;
     }
     const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    const currentRuntime = runtimeSession();
+    const currentContextKey = `${sessionProtocol(currentRuntime)}|${currentRuntime.profile || currentRuntime.detectedProfile || ''}|${currentRuntime.connectionGeneration ?? 0}`;
+    if (request !== firmwareFileRequest || firmwareFile !== file || contextKey !== currentContextKey) return;
     const sha256 = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
     const draft = { fileName: file.name, size: file.size, sha256 };
     globalThis.LinkbusRuntime?.publish?.({ upgradeDraft: draft, upgradeDrafts: [draft] });
@@ -594,6 +604,9 @@
     if (dock.selected < 0 || dock.selected >= filtered.length) dock.selected = Math.max(0, filtered.length - 1);
     const selectedFrame = filtered[dock.selected] || null;
     root.innerHTML = `<header><div><span>PAGE FRAME STREAM</span><h2>报文读取与解析</h2></div><div class="page-frame-actions"><select data-dock-direction aria-label="报文方向"><option value="all">全部</option><option value="TX">TX</option><option value="RX">RX</option></select><button data-dock-pause>${dock.paused ? '继续' : '暂停'}</button><button data-dock-export>导出</button><button data-dock-clear>清空</button></div></header><div class="page-frame-grid"><section class="page-frame-list">${filtered.map((frame, index) => `<button class="page-frame-row ${index === dock.selected ? 'selected' : ''}" data-dock-frame="${index}"><time>${escapeHtml(frame.time)}</time><b class="${frame.dir.toLowerCase()}">${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code></button>`).join('') || '<p class="empty">当前协议暂无报文记录。</p>'}</section><section class="page-parse-list">${selectedFrame?.rows?.length ? selectedFrame.rows.map(row => `<div><code>${escapeHtml(row.register)}</code><span>${escapeHtml(row.type)}</span><b>${escapeHtml(row.value)}</b><small>${escapeHtml(row.note)}</small></div>`).join('') : `<p class="empty">${escapeHtml(selectedFrame?.notice || '选择报文后显示协议解析结果。')}</p>`}</section></div>`;
+    filtered.forEach((frame, index) => {
+      if (frame.source === 'import') root.querySelector(`[data-dock-frame="${index}"]`)?.insertAdjacentHTML('beforeend', '<span class="frame-source">导入</span>');
+    });
     root.querySelector('[data-dock-direction]').value = dock.direction;
     root.querySelector('[data-dock-direction]').addEventListener('change', event => { dock.direction = event.target.value; dock.selected = -1; renderPageFrameDock(name); });
     root.querySelector('[data-dock-pause]').addEventListener('click', () => { dock.paused = !dock.paused; dock.frozen = dock.paused ? liveFrames.slice() : []; renderPageFrameDock(name); });
@@ -639,9 +652,9 @@
   $('debugProtocol').addEventListener('change', event => syncProtocol(event.target.value));
   $('serviceProtocol').addEventListener('change', event => syncProtocol(event.target.value));
   $('debugProfile').addEventListener('change', () => { renderDebug(); renderService(); renderOperations(); });
-  $('debugDirection').addEventListener('change', renderDebug);
-  $('debugSearch').addEventListener('input', renderDebug);
-  $('debugAutoScroll').addEventListener('change', renderDebug);
+  $('debugDirection').addEventListener('change', () => renderDebug());
+  $('debugSearch').addEventListener('input', () => renderDebug());
+  $('debugAutoScroll').addEventListener('change', () => renderDebug());
   $('debugPauseButton').addEventListener('click', event => {
     paused = !paused;
     event.currentTarget.textContent = paused ? '继续' : '暂停';
@@ -667,6 +680,7 @@
   $('firmwareUpgradeTab').addEventListener('click', () => { operationTab = 'firmware'; renderOperations(); });
   $('firmwareFile').addEventListener('change', event => inspectFirmwareFile(event.target.files[0]));
   $('upgradeTarget').addEventListener('change', () => {
+    firmwareFileRequest++;
     $('upgradeBaud').value = integratedTargetBaud[$('upgradeTarget').value] || '9600';
     firmwareFile = null;
     globalThis.LinkbusRuntime?.publish?.({ upgradeDraft: null, upgradeDrafts: [] });

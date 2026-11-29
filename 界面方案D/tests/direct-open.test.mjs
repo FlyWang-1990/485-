@@ -287,6 +287,111 @@ test('runtime state carries real frames across live, debug, and service views', 
   } finally { await browser.close(); }
 });
 
+test('debug controls rerender the current TB runtime instead of treating DOM events as sessions', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(appUrl);
+    await page.locator('#protocol').selectOption('tb');
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM8', connectedAt: 100 });
+      globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'TB-110' });
+      const connectionGeneration = globalThis.LinkbusRuntime.getState().connectionGeneration;
+      globalThis.LinkbusRuntime.transition({
+        type: 'frame-recorded', protocol: 'tb', connectionGeneration,
+        frame: { dir: 'RX', time: '12:00:00', ts: 1000, hex: '04 03 02 00 79 74 66', source: 'device', protocol: 'tb', connectionGeneration, label: 'TB-CONTROL-EVENT', rows: [] },
+      });
+      document.querySelector('[data-view="debug"]').click();
+    });
+    for (const action of [
+      () => page.locator('#debugDirection').selectOption('RX'),
+      () => page.locator('#debugSearch').fill('A101'),
+      () => page.locator('#debugAutoScroll').uncheck(),
+    ]) {
+      await action();
+      assert.equal(await page.locator('#debugProtocol').inputValue(), 'tb');
+      assert.match(await page.locator('#debugFrames').innerText(), /TB-CONTROL-EVENT/);
+      assert.match(await page.locator('#debugRegistryRows').innerText(), /TB-110|A101/);
+    }
+  } finally { await browser.close(); }
+});
+
+test('firmware digest completion cannot restore a TB draft after switching runtime context to AIO', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = async (...args) => {
+        await new Promise(resolve => { globalThis.__releaseDigest = resolve; });
+        return digest(...args);
+      };
+    });
+    await page.goto(appUrl);
+    await page.locator('#protocol').selectOption('tb');
+    await page.locator('[data-view="debug"]').click();
+    await page.getByRole('tab', { name: '升级程序' }).click();
+    await page.locator('#firmwareFile').setInputFiles({ name: 'TB-RACE.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([1, 2, 3]) });
+    await page.waitForFunction(() => typeof globalThis.__releaseDigest === 'function');
+    await page.evaluate(() => globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'aio' }));
+    await page.evaluate(() => globalThis.__releaseDigest());
+    await page.waitForTimeout(50);
+    const result = await page.evaluate(() => ({
+      protocol: globalThis.LinkbusRuntime.getState().protocol,
+      draft: globalThis.LinkbusRuntime.getState().upgradeDraft,
+      drafts: globalThis.LinkbusRuntime.getState().upgradeDrafts,
+      summary: document.querySelector('#firmwareFileSummary').textContent,
+      input: document.querySelector('#firmwareFile').value,
+    }));
+    assert.deepEqual(result, { protocol: 'aio', draft: null, drafts: [], summary: '尚未选择固件文件', input: '' });
+  } finally { await browser.close(); }
+});
+
+test('imported frames are visibly labeled in page docks and generated reports', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      globalThis.__downloads = [];
+      const createObjectURL = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = blob => { globalThis.__downloads.push(blob); return createObjectURL(blob); };
+    });
+    await page.goto(appUrl);
+    await page.locator('#protocol').selectOption('tb');
+    await page.evaluate(() => document.querySelector('[data-command="import-frame"]').click());
+    await page.fill('#importHexInput', '04 03 02 00 79 74 66');
+    await page.click('#parseImportedButton');
+    await page.locator('#dialogClose').click();
+    for (const view of ['service', 'library', 'report']) {
+      await page.locator(`[data-view="${view}"]`).click();
+      const dock = page.locator(`#${view}FrameDock [data-dock-frame]`).first();
+      assert.match(await dock.innerText(), /导入/);
+    }
+    await page.locator('#reportExportButton').click();
+    await page.locator('#reportSessionButton').click();
+    const downloads = await page.evaluate(async () => Promise.all(globalThis.__downloads.map(blob => blob.text())));
+    assert.equal(downloads.some(text => /<td>导入<\/td>/.test(text)), true);
+    assert.equal(downloads.some(text => /"source":\s*"import"/.test(text) && /导入/.test(text)), true);
+    assert.equal(downloads.some(text => /<td>设备<\/td>/.test(text)), false);
+  } finally { await browser.close(); }
+});
+
+test('runtime-originated protocol transitions refresh library rows for the new family', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(appUrl);
+    await page.locator('#protocol').selectOption('xa');
+    await page.locator('[data-view="library"]').click();
+    assert.equal(await page.locator('#libraryRows tr').count(), 89);
+    await page.evaluate(() => globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'tb' }));
+    await page.waitForFunction(() => document.querySelector('#libraryProtocol').value === 'tb');
+    assert.equal(await page.locator('#libraryRows tr').count(), 81);
+    assert.equal(await page.locator('#libraryCount').innerText(), '81');
+    assert.match(await page.locator('#libraryRows').innerText(), /V1\.0\.9/);
+  } finally { await browser.close(); }
+});
+
 test('five pages discard TB production session evidence when production selector switches to AIO', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
