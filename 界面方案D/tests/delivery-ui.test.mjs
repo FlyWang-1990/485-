@@ -2,6 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+test('production scripts contain no simulated connection owner', async () => {
+  const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /模拟已连接|connected\s*=\s*!connected|protocols\[current\]\.frames/);
+});
+
+test('protocol display metadata exposes four families without runtime frame arrays', async () => {
+  await import(`../protocol-data.js?delivery-ui=${Date.now()}`);
+  const protocols = globalThis.LinkbusProtocolView.protocols;
+
+  assert.deepEqual(Object.keys(protocols), ['xa', 'tb', 'om', 'aio']);
+  for (const [family, metadata] of Object.entries(protocols)) {
+    assert.equal(Object.hasOwn(metadata, 'frames'), false, `${family} must not expose runtime frames`);
+  }
+  assert.deepEqual(
+    { name: protocols.aio.name, detail: protocols.aio.detail, baud: protocols.aio.baud },
+    { name: '一体机', detail: 'MODBUS RTU · 2026-04-15', baud: 115200 },
+  );
+});
+
 test('product UI keeps all four protocol choices in every protocol selector', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of ['protocol', 'libraryProtocol', 'debugProtocol', 'serviceProtocol']) {
