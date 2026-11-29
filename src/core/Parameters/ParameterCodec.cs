@@ -17,14 +17,14 @@ public static class ParameterCodec
         }
         else
         {
-            var rawDecimal = (engineeringValue - definition.Offset) / definition.Scale;
-            if (decimal.Truncate(rawDecimal) != rawDecimal)
-            {
-                throw ValueInvalid(definition, engineeringValue);
-            }
-
             try
             {
+                var rawDecimal = (engineeringValue - definition.Offset) / definition.Scale;
+                if (decimal.Truncate(rawDecimal) != rawDecimal)
+                {
+                    throw ValueInvalid(definition, engineeringValue);
+                }
+
                 rawValue = checked((long)rawDecimal);
             }
             catch (OverflowException)
@@ -59,13 +59,20 @@ public static class ParameterCodec
             }
 
             throw new ParameterException(
-                "PARAMETER_VALUE_INVALID",
+                "PARAMETER_DATA_INVALID",
                 $"Raw value {rawValue} is not defined for enum parameter {definition.Id}.");
         }
 
-        var engineeringValue = rawValue * definition.Scale + definition.Offset;
-        ValidateEngineeringRange(definition, engineeringValue);
-        return engineeringValue;
+        try
+        {
+            var engineeringValue = rawValue * definition.Scale + definition.Offset;
+            ValidateDecodedEngineeringRange(definition, engineeringValue);
+            return engineeringValue;
+        }
+        catch (OverflowException)
+        {
+            throw DataInvalid(definition, "Decoded engineering value overflowed decimal arithmetic.");
+        }
     }
 
     private static void ValidateEngineeringRange(ParameterDefinition definition, decimal engineeringValue)
@@ -85,6 +92,19 @@ public static class ParameterCodec
         if (!ParameterDefinition.IsRawValueValid(definition.DataType, rawValue))
         {
             throw ValueInvalid(definition, engineeringValue);
+        }
+    }
+
+    private static void ValidateDecodedEngineeringRange(
+        ParameterDefinition definition,
+        decimal engineeringValue)
+    {
+        if (definition.Range is not null
+            && (engineeringValue < definition.Range.Minimum || engineeringValue > definition.Range.Maximum))
+        {
+            throw DataInvalid(
+                definition,
+                $"Decoded engineering value {engineeringValue} is outside the declared range.");
         }
     }
 
@@ -143,5 +163,12 @@ public static class ParameterCodec
         return new ParameterException(
             "PARAMETER_VALUE_INVALID",
             $"Engineering value {engineeringValue} cannot be encoded for parameter {definition.Id}.");
+    }
+
+    private static ParameterException DataInvalid(ParameterDefinition definition, string reason)
+    {
+        return new ParameterException(
+            "PARAMETER_DATA_INVALID",
+            $"Device data for parameter {definition.Id} is invalid. {reason}");
     }
 }

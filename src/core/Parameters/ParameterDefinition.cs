@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace Linkbus.ProtocolCore.Parameters;
 
 public enum ParameterDataType
@@ -38,14 +40,15 @@ public sealed class ParameterDefinition
         ParameterRange? range,
         IReadOnlyDictionary<decimal, long>? enumValues,
         ParameterRisk risk,
-        ParameterRegister register)
+        ParameterRegister? register)
     {
         var byteWidth = GetByteWidth(dataType);
         if (string.IsNullOrWhiteSpace(id)
             || scale <= 0m
-            || register.WordCount == 0
-            || register.WordCount != (byteWidth + 1) / 2
             || (byteWidth > 1 && byteOrder == ParameterByteOrder.None)
+            || (byteWidth == 1 && byteOrder != ParameterByteOrder.None)
+            || (register is not null && byteWidth is not (2 or 4))
+            || (register is not null && register.WordCount != byteWidth / 2)
             || (range is null && (enumValues is null || enumValues.Count == 0))
             || (range is not null && range.Minimum > range.Maximum)
             || (enumValues is not null && enumValues.Values.Distinct().Count() != enumValues.Count)
@@ -62,9 +65,7 @@ public sealed class ParameterDefinition
         Scale = scale;
         Offset = offset;
         Range = range;
-        EnumValues = enumValues is null
-            ? null
-            : new Dictionary<decimal, long>(enumValues);
+        EnumValues = enumValues is null ? null : CopyEnumValues(enumValues);
         Risk = risk;
         Register = register;
     }
@@ -85,7 +86,7 @@ public sealed class ParameterDefinition
 
     public ParameterRisk Risk { get; }
 
-    public ParameterRegister Register { get; }
+    public ParameterRegister? Register { get; }
 
     public int ByteWidth => GetByteWidth(DataType);
 
@@ -112,6 +113,13 @@ public sealed class ParameterDefinition
             ParameterDataType.Int32 => rawValue is >= int.MinValue and <= int.MaxValue,
             _ => false,
         };
+    }
+
+    private static IReadOnlyDictionary<decimal, long> CopyEnumValues(
+        IReadOnlyDictionary<decimal, long> enumValues)
+    {
+        return new ReadOnlyDictionary<decimal, long>(
+            new Dictionary<decimal, long>(enumValues));
     }
 }
 

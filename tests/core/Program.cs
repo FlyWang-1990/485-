@@ -7,14 +7,27 @@ var tests = new (string Name, Action Run)[]
     ("definition rejects zero scale", DefinitionRejectsZeroScale),
     ("definition rejects register word count mismatch", DefinitionRejectsWordCountMismatch),
     ("definition rejects enum raw value outside integer width", DefinitionRejectsEnumRawOverflow),
+    ("definition copies enum mapping into read only storage", DefinitionCopiesEnumMapping),
+    ("definition rejects 8 bit Modbus register binding", DefinitionRejectsEightBitRegisterBinding),
     ("encode applies decimal scale in big endian", EncodeScaledBigEndian),
     ("encode rejects engineering range overflow", EncodeRejectsRangeOverflow),
     ("encode rejects decimal value off exact step", EncodeRejectsNonIntegralStep),
     ("encode applies negative offset", EncodeAppliesNegativeOffset),
     ("enum encode and decode use explicit raw mapping", EnumRoundTrips),
     ("enum rejects value outside mapping", EnumRejectsUnknownValue),
+    ("decode rejects unknown enum raw as device data", DecodeRejectsUnknownEnumAsDataInvalid),
+    ("decode rejects engineering range violation as device data", DecodeRejectsRangeViolationAsDataInvalid),
+    ("encode maps decimal subtraction overflow", EncodeMapsDecimalSubtractionOverflow),
+    ("encode maps decimal division overflow", EncodeMapsDecimalDivisionOverflow),
+    ("decode maps decimal multiplication overflow", DecodeMapsDecimalMultiplicationOverflow),
+    ("decode maps decimal addition overflow", DecodeMapsDecimalAdditionOverflow),
     ("uint32 big endian round trips", UInt32BigEndianRoundTrips),
     ("uint32 little endian round trips", UInt32LittleEndianRoundTrips),
+    ("uint32 maximum round trips", UInt32MaximumRoundTrips),
+    ("int32 minimum round trips", Int32MinimumRoundTrips),
+    ("int32 maximum round trips", Int32MaximumRoundTrips),
+    ("int8 minimum round trips without register binding", Int8MinimumRoundTrips),
+    ("int8 maximum round trips without register binding", Int8MaximumRoundTrips),
     ("int16 minimum encodes and decodes", Int16MinimumRoundTrips),
     ("int16 maximum encodes and decodes", Int16MaximumRoundTrips),
     ("unsigned type rejects negative raw result", UnsignedRejectsNegative),
@@ -23,9 +36,22 @@ var tests = new (string Name, Action Run)[]
     ("CRC16 matches standard Modbus vector", CrcMatchesStandardVector),
     ("BuildRead emits protocol big endian words and low CRC byte first", BuildReadUsesProtocolByteOrder),
     ("BuildRead rejects zero register count", BuildReadRejectsZeroCount),
+    ("BuildRead accepts 125 registers at address boundary", BuildReadAcceptsMaximumAtAddressBoundary),
+    ("BuildRead rejects 126 registers", BuildReadRejectsCountAboveMaximum),
+    ("BuildRead rejects address range overflow", BuildReadRejectsAddressRangeOverflow),
+    ("BuildRead accepts slave 247", BuildReadAcceptsMaximumSlave),
+    ("BuildRead rejects slave 0", BuildReadRejectsZeroSlave),
+    ("BuildRead rejects slave 248", BuildReadRejectsSlaveAboveMaximum),
     ("BuildWriteMultiple PDU emits protocol big endian words", BuildWriteMultiplePduUsesProtocolByteOrder),
     ("BuildWriteMultiple appends valid CRC", BuildWriteMultipleAppendsCrc),
     ("BuildWriteMultiple rejects empty values", BuildWriteMultipleRejectsEmptyValues),
+    ("BuildWriteMultiple accepts 123 registers at address boundary", BuildWriteMultipleAcceptsMaximumAtAddressBoundary),
+    ("BuildWriteMultiple rejects 124 registers", BuildWriteMultipleRejectsCountAboveMaximum),
+    ("BuildWriteMultiple rejects address range overflow", BuildWriteMultipleRejectsAddressRangeOverflow),
+    ("BuildWriteMultiple rejects slave 0", BuildWriteMultipleRejectsZeroSlave),
+    ("BuildWriteMultiple rejects slave 248", BuildWriteMultipleRejectsSlaveAboveMaximum),
+    ("read context derives exact byte count", ReadContextDerivesExactByteCount),
+    ("read context accepts maximum 250 data bytes", ReadContextAcceptsMaximumDataBytes),
     ("ParseResponse returns validated read data", ParseResponseReturnsReadData),
     ("ParseResponse rejects frame below minimum length", ParseResponseRejectsShortFrame),
     ("ParseResponse rejects bad CRC", ParseResponseRejectsBadCrc),
@@ -37,6 +63,14 @@ var tests = new (string Name, Action Run)[]
     ("ParseResponse rejects odd read byte count", ParseResponseRejectsOddByteCount),
     ("ParseResponse returns validated write acknowledgement fields", ParseResponseReturnsWriteAcknowledgement),
     ("ParseResponse exposes Modbus exception code", ParseResponseExposesExceptionCode),
+    ("write acknowledgement validation returns response", ValidateWriteAcknowledgementReturnsResponse),
+    ("write acknowledgement validation rejects bad CRC", ValidateWriteAcknowledgementRejectsBadCrc),
+    ("write acknowledgement validation rejects wrong length", ValidateWriteAcknowledgementRejectsWrongLength),
+    ("write acknowledgement validation rejects wrong slave", ValidateWriteAcknowledgementRejectsWrongSlave),
+    ("write acknowledgement validation rejects wrong function", ValidateWriteAcknowledgementRejectsWrongFunction),
+    ("write acknowledgement validation rejects wrong address with stable code", ValidateWriteAcknowledgementRejectsWrongAddress),
+    ("write acknowledgement validation rejects wrong count with stable code", ValidateWriteAcknowledgementRejectsWrongCount),
+    ("write acknowledgement validation exposes 0x90 exception", ValidateWriteAcknowledgementExposesException),
     ("write acknowledgement matches all fields", WriteAcknowledgementMatches),
     ("write acknowledgement rejects wrong slave", WriteAcknowledgementRejectsWrongSlave),
     ("write acknowledgement rejects wrong function", WriteAcknowledgementRejectsWrongFunction),
@@ -69,8 +103,16 @@ static ParameterDefinition Scalar(
     decimal offset = 0m,
     ParameterRange? range = null,
     IReadOnlyDictionary<decimal, long>? enumValues = null,
-    ushort wordCount = 1)
+    ushort? wordCount = null,
+    bool bindRegister = true)
 {
+    var byteWidth = dataType is ParameterDataType.UInt8 or ParameterDataType.Int8 ? 1
+        : dataType is ParameterDataType.UInt16 or ParameterDataType.Int16 ? 2
+        : 4;
+    var register = bindRegister
+        ? new ParameterRegister(0x0207, wordCount ?? (ushort)Math.Max(1, byteWidth / 2))
+        : null;
+
     return new ParameterDefinition(
         "test.parameter",
         dataType,
@@ -80,7 +122,7 @@ static ParameterDefinition Scalar(
         range ?? (enumValues is null ? new ParameterRange(0m, 1000m) : null),
         enumValues,
         ParameterRisk.Standard,
-        new ParameterRegister(0x0207, wordCount));
+        register);
 }
 
 static void DefinitionRejectsMissingConstraint()
@@ -108,6 +150,43 @@ static void DefinitionRejectsWordCountMismatch()
 {
     Throws<ParameterException>(
         () => Scalar(ParameterDataType.UInt32, ParameterByteOrder.BigEndian, wordCount: 1),
+        "PARAMETER_DEFINITION_INCOMPLETE");
+}
+
+static void DefinitionCopiesEnumMapping()
+{
+    var source = new Dictionary<decimal, long> { [0m] = 5, [1m] = 9 };
+    var definition = Scalar(
+        ParameterDataType.UInt8,
+        ParameterByteOrder.None,
+        range: null,
+        enumValues: source,
+        bindRegister: false);
+
+    source[1m] = 10;
+    Equal((long)9, definition.EnumValues![1m]);
+
+    var mutableView = (IDictionary<decimal, long>)definition.EnumValues;
+    try
+    {
+        mutableView[1m] = 10;
+    }
+    catch (NotSupportedException)
+    {
+        Equal((long)9, definition.EnumValues[1m]);
+        return;
+    }
+
+    throw new InvalidOperationException("Enum mapping accepted mutation through IDictionary.");
+}
+
+static void DefinitionRejectsEightBitRegisterBinding()
+{
+    Throws<ParameterException>(
+        () => Scalar(
+            ParameterDataType.UInt8,
+            ParameterByteOrder.None,
+            bindRegister: true),
         "PARAMETER_DEFINITION_INCOMPLETE");
 }
 
@@ -153,7 +232,8 @@ static void EnumRoundTrips()
         ParameterDataType.UInt8,
         ParameterByteOrder.None,
         range: null,
-        enumValues: new Dictionary<decimal, long> { [0m] = 5, [1m] = 9 });
+        enumValues: new Dictionary<decimal, long> { [0m] = 5, [1m] = 9 },
+        bindRegister: false);
 
     Equal(new byte[] { 0x09 }, ParameterCodec.Encode(definition, 1m));
     Equal(1m, ParameterCodec.Decode(definition, new byte[] { 0x09 }));
@@ -165,10 +245,77 @@ static void EnumRejectsUnknownValue()
         ParameterDataType.UInt8,
         ParameterByteOrder.None,
         range: null,
-        enumValues: new Dictionary<decimal, long> { [0m] = 5, [1m] = 9 });
+        enumValues: new Dictionary<decimal, long> { [0m] = 5, [1m] = 9 },
+        bindRegister: false);
 
     Throws<ParameterException>(() => ParameterCodec.Encode(definition, 2m), "PARAMETER_VALUE_INVALID");
-    Throws<ParameterException>(() => ParameterCodec.Decode(definition, new byte[] { 0x08 }), "PARAMETER_VALUE_INVALID");
+}
+
+static void DecodeRejectsUnknownEnumAsDataInvalid()
+{
+    var definition = Scalar(
+        ParameterDataType.UInt8,
+        ParameterByteOrder.None,
+        range: null,
+        enumValues: new Dictionary<decimal, long> { [0m] = 5, [1m] = 9 },
+        bindRegister: false);
+
+    Throws<ParameterException>(() => ParameterCodec.Decode(definition, new byte[] { 0x08 }), "PARAMETER_DATA_INVALID");
+}
+
+static void DecodeRejectsRangeViolationAsDataInvalid()
+{
+    var definition = Scalar(range: new ParameterRange(0m, 10m));
+    Throws<ParameterException>(() => ParameterCodec.Decode(definition, new byte[] { 0x00, 0x0B }), "PARAMETER_DATA_INVALID");
+}
+
+static void EncodeMapsDecimalSubtractionOverflow()
+{
+    var definition = Scalar(
+        ParameterDataType.Int32,
+        scale: 1m,
+        offset: decimal.MinValue,
+        range: new ParameterRange(decimal.MinValue, decimal.MaxValue),
+        wordCount: 2);
+
+    Throws<ParameterException>(() => ParameterCodec.Encode(definition, decimal.MaxValue), "PARAMETER_VALUE_INVALID");
+}
+
+static void EncodeMapsDecimalDivisionOverflow()
+{
+    var definition = Scalar(
+        ParameterDataType.Int32,
+        scale: 0.1m,
+        range: new ParameterRange(decimal.MinValue, decimal.MaxValue),
+        wordCount: 2);
+
+    Throws<ParameterException>(() => ParameterCodec.Encode(definition, decimal.MaxValue), "PARAMETER_VALUE_INVALID");
+}
+
+static void DecodeMapsDecimalMultiplicationOverflow()
+{
+    var definition = Scalar(
+        ParameterDataType.UInt32,
+        scale: decimal.MaxValue,
+        range: new ParameterRange(decimal.MinValue, decimal.MaxValue),
+        wordCount: 2);
+
+    Throws<ParameterException>(
+        () => ParameterCodec.Decode(definition, new byte[] { 0x00, 0x00, 0x00, 0x02 }),
+        "PARAMETER_DATA_INVALID");
+}
+
+static void DecodeMapsDecimalAdditionOverflow()
+{
+    var definition = Scalar(
+        ParameterDataType.UInt16,
+        scale: decimal.MaxValue,
+        offset: decimal.MaxValue,
+        range: new ParameterRange(decimal.MinValue, decimal.MaxValue));
+
+    Throws<ParameterException>(
+        () => ParameterCodec.Decode(definition, new byte[] { 0x00, 0x01 }),
+        "PARAMETER_DATA_INVALID");
 }
 
 static void UInt32BigEndianRoundTrips()
@@ -193,6 +340,66 @@ static void UInt32LittleEndianRoundTrips()
 
     Equal(new byte[] { 0x78, 0x56, 0x34, 0x12 }, ParameterCodec.Encode(definition, 305419896m));
     Equal(305419896m, ParameterCodec.Decode(definition, new byte[] { 0x78, 0x56, 0x34, 0x12 }));
+}
+
+static void UInt32MaximumRoundTrips()
+{
+    var definition = Scalar(
+        ParameterDataType.UInt32,
+        ParameterByteOrder.BigEndian,
+        range: new ParameterRange(0m, uint.MaxValue),
+        wordCount: 2);
+
+    Equal(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }, ParameterCodec.Encode(definition, uint.MaxValue));
+    Equal((decimal)uint.MaxValue, ParameterCodec.Decode(definition, new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }));
+}
+
+static void Int32MinimumRoundTrips()
+{
+    var definition = Scalar(
+        ParameterDataType.Int32,
+        ParameterByteOrder.BigEndian,
+        range: new ParameterRange(int.MinValue, int.MaxValue),
+        wordCount: 2);
+
+    Equal(new byte[] { 0x80, 0x00, 0x00, 0x00 }, ParameterCodec.Encode(definition, int.MinValue));
+    Equal((decimal)int.MinValue, ParameterCodec.Decode(definition, new byte[] { 0x80, 0x00, 0x00, 0x00 }));
+}
+
+static void Int32MaximumRoundTrips()
+{
+    var definition = Scalar(
+        ParameterDataType.Int32,
+        ParameterByteOrder.BigEndian,
+        range: new ParameterRange(int.MinValue, int.MaxValue),
+        wordCount: 2);
+
+    Equal(new byte[] { 0x7F, 0xFF, 0xFF, 0xFF }, ParameterCodec.Encode(definition, int.MaxValue));
+    Equal((decimal)int.MaxValue, ParameterCodec.Decode(definition, new byte[] { 0x7F, 0xFF, 0xFF, 0xFF }));
+}
+
+static void Int8MinimumRoundTrips()
+{
+    var definition = Scalar(
+        ParameterDataType.Int8,
+        ParameterByteOrder.None,
+        range: new ParameterRange(sbyte.MinValue, sbyte.MaxValue),
+        bindRegister: false);
+
+    Equal(new byte[] { 0x80 }, ParameterCodec.Encode(definition, sbyte.MinValue));
+    Equal((decimal)sbyte.MinValue, ParameterCodec.Decode(definition, new byte[] { 0x80 }));
+}
+
+static void Int8MaximumRoundTrips()
+{
+    var definition = Scalar(
+        ParameterDataType.Int8,
+        ParameterByteOrder.None,
+        range: new ParameterRange(sbyte.MinValue, sbyte.MaxValue),
+        bindRegister: false);
+
+    Equal(new byte[] { 0x7F }, ParameterCodec.Encode(definition, sbyte.MaxValue));
+    Equal((decimal)sbyte.MaxValue, ParameterCodec.Decode(definition, new byte[] { 0x7F }));
 }
 
 static void Int16MinimumRoundTrips()
@@ -253,6 +460,36 @@ static void BuildReadRejectsZeroCount()
     Throws<ModbusException>(() => ModbusRtu.BuildRead(1, 0x0207, 0), "MODBUS_REQUEST_INVALID");
 }
 
+static void BuildReadAcceptsMaximumAtAddressBoundary()
+{
+    Equal(8, ModbusRtu.BuildRead(1, 0xFF83, 125).Length);
+}
+
+static void BuildReadRejectsCountAboveMaximum()
+{
+    Throws<ModbusException>(() => ModbusRtu.BuildRead(1, 0, 126), "MODBUS_REQUEST_INVALID");
+}
+
+static void BuildReadRejectsAddressRangeOverflow()
+{
+    Throws<ModbusException>(() => ModbusRtu.BuildRead(1, 0xFF84, 125), "MODBUS_REQUEST_INVALID");
+}
+
+static void BuildReadAcceptsMaximumSlave()
+{
+    Equal((byte)247, ModbusRtu.BuildRead(247, 0, 1)[0]);
+}
+
+static void BuildReadRejectsZeroSlave()
+{
+    Throws<ModbusException>(() => ModbusRtu.BuildRead(0, 0, 1), "MODBUS_REQUEST_INVALID");
+}
+
+static void BuildReadRejectsSlaveAboveMaximum()
+{
+    Throws<ModbusException>(() => ModbusRtu.BuildRead(248, 0, 1), "MODBUS_REQUEST_INVALID");
+}
+
 static void BuildWriteMultiplePduUsesProtocolByteOrder()
 {
     Equal(
@@ -274,13 +511,68 @@ static void BuildWriteMultipleRejectsEmptyValues()
         "MODBUS_REQUEST_INVALID");
 }
 
+static void BuildWriteMultipleAcceptsMaximumAtAddressBoundary()
+{
+    var values = Enumerable.Repeat((ushort)0, 123).ToArray();
+    Equal(253, ModbusRtu.BuildWriteMultiplePdu(247, 0xFF85, values).Length);
+    Equal(255, ModbusRtu.BuildWriteMultiple(247, 0xFF85, values).Length);
+}
+
+static void BuildWriteMultipleRejectsCountAboveMaximum()
+{
+    var values = Enumerable.Repeat((ushort)0, 124).ToArray();
+    Throws<ModbusException>(
+        () => ModbusRtu.BuildWriteMultiplePdu(1, 0, values),
+        "MODBUS_REQUEST_INVALID");
+}
+
+static void BuildWriteMultipleRejectsAddressRangeOverflow()
+{
+    var values = Enumerable.Repeat((ushort)0, 123).ToArray();
+    Throws<ModbusException>(
+        () => ModbusRtu.BuildWriteMultiple(1, 0xFF86, values),
+        "MODBUS_REQUEST_INVALID");
+}
+
+static void BuildWriteMultipleRejectsZeroSlave()
+{
+    Throws<ModbusException>(
+        () => ModbusRtu.BuildWriteMultiplePdu(0, 0, new ushort[] { 1 }),
+        "MODBUS_REQUEST_INVALID");
+}
+
+static void BuildWriteMultipleRejectsSlaveAboveMaximum()
+{
+    Throws<ModbusException>(
+        () => ModbusRtu.BuildWriteMultiplePdu(248, 0, new ushort[] { 1 }),
+        "MODBUS_REQUEST_INVALID");
+}
+
+static void ReadContextDerivesExactByteCount()
+{
+    var context = ModbusRtu.CreateReadContext(1, 0x0207, 2);
+    Equal(4, context.ExpectedDataByteCount);
+}
+
+static void ReadContextAcceptsMaximumDataBytes()
+{
+    var context = ModbusRtu.CreateReadContext(1, 0xFF83, 125);
+    var data = new byte[250];
+    var responseWithoutCrc = new byte[3 + data.Length];
+    responseWithoutCrc[0] = 1;
+    responseWithoutCrc[1] = 0x03;
+    responseWithoutCrc[2] = 250;
+    data.CopyTo(responseWithoutCrc, 3);
+
+    var response = ModbusRtu.ParseResponse(AppendTestCrc(responseWithoutCrc), context);
+    Equal(250, response.Data.Length);
+}
+
 static void ParseResponseReturnsReadData()
 {
     var response = ModbusRtu.ParseResponse(
         Bytes("01 03 04 00 0A 01 F4 DA 26"),
-        1,
-        0x03,
-        expectedDataByteCount: 4);
+        ModbusRtu.CreateReadContext(1, 0x0207, 2));
 
     Equal((byte)1, response.Slave);
     Equal((byte)0x03, response.Function);
@@ -290,35 +582,45 @@ static void ParseResponseReturnsReadData()
 static void ParseResponseRejectsShortFrame()
 {
     Throws<ModbusException>(
-        () => ModbusRtu.ParseResponse(new byte[] { 0x01, 0x03, 0x00, 0x00 }, 1, 0x03),
+        () => ModbusRtu.ParseResponse(
+            new byte[] { 0x01, 0x03, 0x00, 0x00 },
+            ModbusRtu.CreateReadContext(1, 0, 1)),
         "MODBUS_FRAME_TOO_SHORT");
 }
 
 static void ParseResponseRejectsBadCrc()
 {
     Throws<ModbusException>(
-        () => ModbusRtu.ParseResponse(Bytes("01 03 02 00 0A 38 42"), 1, 0x03),
+        () => ModbusRtu.ParseResponse(
+            Bytes("01 03 02 00 0A 38 42"),
+            ModbusRtu.CreateReadContext(1, 0, 1)),
         "MODBUS_CRC_INVALID");
 }
 
 static void ParseResponseRejectsWrongSlave()
 {
     Throws<ModbusException>(
-        () => ModbusRtu.ParseResponse(Bytes("02 03 02 00 01 3D 84"), 1, 0x03),
+        () => ModbusRtu.ParseResponse(
+            Bytes("02 03 02 00 01 3D 84"),
+            ModbusRtu.CreateReadContext(1, 0, 1)),
         "MODBUS_SLAVE_MISMATCH");
 }
 
 static void ParseResponseRejectsWrongFunction()
 {
     Throws<ModbusException>(
-        () => ModbusRtu.ParseResponse(Bytes("01 04 02 00 01 78 F0"), 1, 0x03),
+        () => ModbusRtu.ParseResponse(
+            Bytes("01 04 02 00 01 78 F0"),
+            ModbusRtu.CreateReadContext(1, 0, 1)),
         "MODBUS_FUNCTION_MISMATCH");
 }
 
 static void ParseResponseRejectsTruncatedByteCount()
 {
     Throws<ModbusException>(
-        () => ModbusRtu.ParseResponse(Bytes("01 03 04 00 0A D8 42"), 1, 0x03),
+        () => ModbusRtu.ParseResponse(
+            Bytes("01 03 04 00 0A D8 42"),
+            ModbusRtu.CreateReadContext(1, 0, 2)),
         "MODBUS_BYTE_COUNT_INVALID");
 }
 
@@ -327,23 +629,25 @@ static void ParseResponseRejectsUnexpectedByteCount()
     Throws<ModbusException>(
         () => ModbusRtu.ParseResponse(
             Bytes("01 03 02 00 0A 38 43"),
-            1,
-            0x03,
-            expectedDataByteCount: 4),
+            ModbusRtu.CreateReadContext(1, 0, 2)),
         "MODBUS_BYTE_COUNT_INVALID");
 }
 
 static void ParseResponseRejectsZeroByteCount()
 {
     Throws<ModbusException>(
-        () => ModbusRtu.ParseResponse(Bytes("01 03 00 20 F0"), 1, 0x03),
+        () => ModbusRtu.ParseResponse(
+            Bytes("01 03 00 20 F0"),
+            ModbusRtu.CreateReadContext(1, 0, 1)),
         "MODBUS_BYTE_COUNT_INVALID");
 }
 
 static void ParseResponseRejectsOddByteCount()
 {
     Throws<ModbusException>(
-        () => ModbusRtu.ParseResponse(Bytes("01 03 01 0A 70 4F"), 1, 0x03),
+        () => ModbusRtu.ParseResponse(
+            Bytes("01 03 01 0A 70 4F"),
+            ModbusRtu.CreateReadContext(1, 0, 1)),
         "MODBUS_BYTE_COUNT_INVALID");
 }
 
@@ -351,8 +655,7 @@ static void ParseResponseReturnsWriteAcknowledgement()
 {
     var response = ModbusRtu.ParseResponse(
         Bytes("01 10 02 07 00 01 B1 B0"),
-        1,
-        0x10);
+        ModbusRtu.CreateWriteMultipleContext(1, 0x0207, 1));
 
     Equal(new byte[] { 0x02, 0x07, 0x00, 0x01 }, response.Data);
 }
@@ -360,7 +663,91 @@ static void ParseResponseReturnsWriteAcknowledgement()
 static void ParseResponseExposesExceptionCode()
 {
     var error = Throws<ModbusException>(
-        () => ModbusRtu.ParseResponse(Bytes("01 83 02 C0 F1"), 1, 0x03),
+        () => ModbusRtu.ParseResponse(
+            Bytes("01 83 02 C0 F1"),
+            ModbusRtu.CreateReadContext(1, 0, 1)),
+        "MODBUS_EXCEPTION_RESPONSE");
+
+    Equal((byte?)0x02, error.ExceptionCode);
+}
+
+static void ValidateWriteAcknowledgementReturnsResponse()
+{
+    var context = ModbusRtu.CreateWriteMultipleContext(1, 0x0207, 1);
+    var response = ModbusRtu.ValidateWriteMultipleAcknowledgement(
+        Bytes("01 10 02 07 00 01 B1 B0"),
+        context);
+
+    Equal(new byte[] { 0x02, 0x07, 0x00, 0x01 }, response.Data);
+}
+
+static void ValidateWriteAcknowledgementRejectsBadCrc()
+{
+    var context = ModbusRtu.CreateWriteMultipleContext(1, 0x0207, 1);
+    Throws<ModbusException>(
+        () => ModbusRtu.ValidateWriteMultipleAcknowledgement(
+            Bytes("01 10 02 07 00 01 B1 B1"),
+            context),
+        "MODBUS_CRC_INVALID");
+}
+
+static void ValidateWriteAcknowledgementRejectsWrongLength()
+{
+    var context = ModbusRtu.CreateWriteMultipleContext(1, 0x0207, 1);
+    Throws<ModbusException>(
+        () => ModbusRtu.ValidateWriteMultipleAcknowledgement(
+            AppendTestCrc(new byte[] { 0x01, 0x10, 0x02, 0x07, 0x00 }),
+            context),
+        "MODBUS_FRAME_LENGTH_INVALID");
+}
+
+static void ValidateWriteAcknowledgementRejectsWrongSlave()
+{
+    var context = ModbusRtu.CreateWriteMultipleContext(1, 0x0207, 1);
+    Throws<ModbusException>(
+        () => ModbusRtu.ValidateWriteMultipleAcknowledgement(
+            Bytes("02 10 02 07 00 01 B1 83"),
+            context),
+        "MODBUS_SLAVE_MISMATCH");
+}
+
+static void ValidateWriteAcknowledgementRejectsWrongFunction()
+{
+    var context = ModbusRtu.CreateWriteMultipleContext(1, 0x0207, 1);
+    Throws<ModbusException>(
+        () => ModbusRtu.ValidateWriteMultipleAcknowledgement(
+            Bytes("01 06 02 07 00 01 F8 73"),
+            context),
+        "MODBUS_FUNCTION_MISMATCH");
+}
+
+static void ValidateWriteAcknowledgementRejectsWrongAddress()
+{
+    var context = ModbusRtu.CreateWriteMultipleContext(1, 0x0207, 1);
+    Throws<ModbusException>(
+        () => ModbusRtu.ValidateWriteMultipleAcknowledgement(
+            Bytes("01 10 02 08 00 01 81 B3"),
+            context),
+        "MODBUS_ACK_MISMATCH");
+}
+
+static void ValidateWriteAcknowledgementRejectsWrongCount()
+{
+    var context = ModbusRtu.CreateWriteMultipleContext(1, 0x0207, 1);
+    Throws<ModbusException>(
+        () => ModbusRtu.ValidateWriteMultipleAcknowledgement(
+            Bytes("01 10 02 07 00 02 F1 B1"),
+            context),
+        "MODBUS_ACK_MISMATCH");
+}
+
+static void ValidateWriteAcknowledgementExposesException()
+{
+    var context = ModbusRtu.CreateWriteMultipleContext(1, 0x0207, 1);
+    var error = Throws<ModbusException>(
+        () => ModbusRtu.ValidateWriteMultipleAcknowledgement(
+            Bytes("01 90 02 CD C1"),
+            context),
         "MODBUS_EXCEPTION_RESPONSE");
 
     Equal((byte?)0x02, error.ExceptionCode);
@@ -449,6 +836,16 @@ static byte[] Bytes(string hex)
     return hex.Split(' ', StringSplitOptions.RemoveEmptyEntries)
         .Select(value => Convert.ToByte(value, 16))
         .ToArray();
+}
+
+static byte[] AppendTestCrc(byte[] bytes)
+{
+    var frame = new byte[bytes.Length + 2];
+    bytes.CopyTo(frame, 0);
+    var crc = ModbusRtu.ComputeCrc(bytes);
+    frame[^2] = (byte)crc;
+    frame[^1] = (byte)(crc >> 8);
+    return frame;
 }
 
 static string Hex(IEnumerable<byte> bytes)
