@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const releaseFiles = ['index.html', 'workspace.js', 'hardware-integration.js', 'runtime-state.js'];
 const verifierUrl = new URL('../tools/verify-release-ui.mjs', import.meta.url);
 const desktopProject = fileURLToPath(new URL('../../src/desktop/Linkbus.DesktopHost.csproj', import.meta.url));
 const sourceUiDirectory = fileURLToPath(new URL('..', import.meta.url));
@@ -14,6 +13,9 @@ const sourceUiDirectory = fileURLToPath(new URL('..', import.meta.url));
 async function withReleaseUi(run) {
   const directory = await mkdtemp(join(tmpdir(), 'linkbus-release-ui-'));
   try {
+    const releaseFiles = (await readdir(sourceUiDirectory, { withFileTypes: true }))
+      .filter(entry => entry.isFile() && /\.(?:html|css|js)$/i.test(entry.name))
+      .map(entry => entry.name);
     for (const file of releaseFiles) {
       await copyFile(new URL(`../${file}`, import.meta.url), join(directory, file));
     }
@@ -27,23 +29,43 @@ function verifyReleaseUi(directory) {
   return spawnSync(process.execPath, [fileURLToPath(verifierUrl), directory], { encoding: 'utf8' });
 }
 
-test('build identity is visible in the delivered shell', async () => {
-  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+test('build identity matches the desktop project version', async () => {
+  const [html, project] = await Promise.all([
+    readFile(new URL('../index.html', import.meta.url), 'utf8'),
+    readFile(desktopProject, 'utf8'),
+  ]);
   const identity = html.match(/<[^>]+id="buildIdentity"[^>]*>([^<]+)<\/[^>]+>/)?.[1]?.trim();
+  const version = project.match(/<Version>([^<]+)<\/Version>/)?.[1]?.trim();
 
-  assert.equal(identity, 'Release UI · source-synced');
+  assert.equal(version, '0.1.0-runtime.20261129');
+  assert.equal(identity, `LINKBUS UI ${version}`);
 });
 
-test('build identity verifier accepts matching release UI and rejects hash drift', async () => {
+test('build identity verifier accepts all matching runtime assets and rejects non-core hash drift', async () => {
   await withReleaseUi(async directory => {
     const matching = verifyReleaseUi(directory);
     assert.equal(matching.status, 0, matching.stderr || matching.stdout);
     assert.match(matching.stdout, /PASS/);
 
-    await writeFile(join(directory, 'workspace.js'), '// stale release file\n', 'utf8');
+    await writeFile(join(directory, 'protocol-data.js'), '// stale release file\n', 'utf8');
     const stale = verifyReleaseUi(directory);
     assert.notEqual(stale.status, 0);
-    assert.match(`${stale.stdout}\n${stale.stderr}`, /workspace\.js.*hash mismatch/i);
+    assert.match(`${stale.stdout}\n${stale.stderr}`, /protocol-data\.js.*hash mismatch/i);
+  });
+});
+
+test('build identity verifier rejects missing and extra runtime assets', async () => {
+  await withReleaseUi(async directory => {
+    await unlink(join(directory, 'protocol-data.js'));
+    const missing = verifyReleaseUi(directory);
+    assert.notEqual(missing.status, 0);
+    assert.match(`${missing.stdout}\n${missing.stderr}`, /missing.*protocol-data\.js/i);
+
+    await copyFile(new URL('../protocol-data.js', import.meta.url), join(directory, 'protocol-data.js'));
+    await writeFile(join(directory, 'unexpected.js'), 'globalThis.unexpected = true;\n', 'utf8');
+    const extra = verifyReleaseUi(directory);
+    assert.notEqual(extra.status, 0);
+    assert.match(`${extra.stdout}\n${extra.stderr}`, /extra.*unexpected\.js/i);
   });
 });
 
@@ -89,7 +111,7 @@ test('Release UI content includes every root runtime asset and no development ar
     .sort((left, right) => left.file.localeCompare(right.file));
   const expected = (await readdir(sourceUiDirectory, { withFileTypes: true }))
     .filter(entry => entry.isFile() && /\.(?:html|css|js)$/i.test(entry.name))
-    .map(entry => ({ file: entry.name, output: 'Always', publish: 'PreserveNewest' }))
+    .map(entry => ({ file: entry.name, output: 'Always', publish: 'Always' }))
     .sort((left, right) => left.file.localeCompare(right.file));
 
   assert.deepEqual(delivered, expected);

@@ -559,6 +559,27 @@ test('hardware polling rotates generation on connected identity changes and reje
   } finally { await browser.close(); }
 });
 
+test('hardware polling still rejects same-port RX earlier than the connection start', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    const snapshot = serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 2000, rx: [
+      { seq: 1, ts: 1999, port: 'COM8', hex: '01 02 03' },
+      { seq: 2, ts: 2000, port: 'COM8', hex: '04 05 06' },
+    ] });
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: snapshot });
+      return route.fulfill({ json: serialSnapshot() });
+    });
+    await page.selectOption('#protocol', 'om');
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
+
+    assert.deepEqual(result.frames.map(frame => frame.hex), ['04 05 06']);
+  } finally { await browser.close(); }
+});
+
 test('stale poll response cannot reassert a connection after explicit disconnect', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {

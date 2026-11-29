@@ -3,7 +3,6 @@ import { readFile, readdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const files = ['index.html', 'workspace.js', 'hardware-integration.js', 'runtime-state.js'];
 const bannedText = ['模拟已连接', '参数审计', '升级审计'];
 const sourceDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const releaseDirectory = process.argv[2] ? resolve(process.argv[2]) : null;
@@ -18,12 +17,39 @@ async function runtimeTextFiles(directory) {
   return results;
 }
 
+async function rootRuntimeFiles(directory) {
+  return (await readdir(directory, { withFileTypes: true }))
+    .filter(entry => entry.isFile() && /\.(?:html|css|js)$/i.test(entry.name))
+    .map(entry => entry.name)
+    .sort();
+}
+
 if (!releaseDirectory) {
   console.error('FAIL: expected a Release UI directory argument');
   process.exitCode = 1;
 } else {
   const errors = [];
-  for (const file of files) {
+  let sourceFiles = [];
+  let releaseFiles = [];
+  try {
+    [sourceFiles, releaseFiles] = await Promise.all([
+      rootRuntimeFiles(sourceDirectory),
+      rootRuntimeFiles(releaseDirectory),
+    ]);
+  } catch (error) {
+    errors.push(`asset discovery: ${error.message}`);
+  }
+
+  const sourceSet = new Set(sourceFiles);
+  const releaseSet = new Set(releaseFiles);
+  for (const file of sourceFiles) {
+    if (!releaseSet.has(file)) errors.push(`missing runtime asset: ${file}`);
+  }
+  for (const file of releaseFiles) {
+    if (!sourceSet.has(file)) errors.push(`extra runtime asset: ${file}`);
+  }
+
+  for (const file of sourceFiles.filter(file => releaseSet.has(file))) {
     try {
       const [source, release] = await Promise.all([
         readFile(join(sourceDirectory, file)),
@@ -53,6 +79,6 @@ if (!releaseDirectory) {
     console.error(`FAIL:\n${errors.join('\n')}`);
     process.exitCode = 1;
   } else {
-    console.log(`PASS: ${files.length} Release UI files match source and contain no banned delivery text`);
+    console.log(`PASS: ${sourceFiles.length} Release UI files match source and contain no banned delivery text`);
   }
 }

@@ -8,6 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>Linkbus485</AssemblyName>
     <RootNamespace>Linkbus.DesktopHost</RootNamespace>
+    <Version>0.1.0-runtime.20261129</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
   </PropertyGroup>
@@ -18,7 +19,7 @@
              Link="ui\%(Filename)%(Extension)">
       <CopyToOutputDirectory Condition="'$(Configuration)' == 'Release'">Always</CopyToOutputDirectory>
       <CopyToOutputDirectory Condition="'$(Configuration)' != 'Release'">PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <CopyToPublishDirectory>Always</CopyToPublishDirectory>
     </Content>
   </ItemGroup>
 

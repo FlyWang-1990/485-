@@ -305,7 +305,7 @@ public sealed class SerialHost : IDisposable
     }
 
     /// <summary>把已打开的端口登记为正式连接。silent=true 表示"能打开但探测期内没有任何报文"。</summary>
-    private void CommitConnection(SerialPort port, PortInfo info, bool silent)
+    private void CommitConnection(SerialPort port, PortInfo info, bool silent, long? connectionStartedAt = null)
     {
         bool hadConnection;
         lock (_lock)
@@ -314,7 +314,7 @@ public sealed class SerialHost : IDisposable
             _connection = port;
             _activeConfig = _config;
             _identity = PortIdentity(info);
-            _connectedAtMs = NowMs();
+            _connectedAtMs = connectionStartedAt ?? NowMs();
             _sessionStartMono = Mono();
             if (hadConnection)
             {
@@ -643,6 +643,7 @@ public sealed class SerialHost : IDisposable
                             failures.Add(OpenErrorText(info.device, ex));
                             continue;
                         }
+                        var probeStartedAt = NowMs();
                         fallback ??= info;
                         bool active;
                         try
@@ -657,7 +658,7 @@ public sealed class SerialHost : IDisposable
                         }
                         if (active)
                         {
-                            CommitConnection(probe, info, false);
+                            CommitConnection(probe, info, false, probeStartedAt);
                             committed = true;
                             failures.Clear();
                             break;
