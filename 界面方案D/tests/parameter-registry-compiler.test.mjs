@@ -85,6 +85,63 @@ test('compiler excludes actions, workflows, debugging, and unsplit compound para
   assert.deepEqual(rows.map(row => row.id), ['ATOMIC']);
 });
 
+test('compiler distinguishes atomic candidates from retained blocked composites', async () => {
+  const { compileParameterRegistry } = await import(compilerUrl);
+  const rows = compileParameterRegistry([
+    {
+      id: 'IG15',
+      protocol: 'aio',
+      profileId: 'IG-G',
+      field: '目标速度/使能动力',
+      address: '0111',
+      type: 'u16',
+      endian: 'BE',
+      scale: '1；0–1500；0禁止驱动，>1000弱磁',
+      unit: '‰',
+      access: 'RW/动力',
+      status: 'needs-hardware-verification',
+    },
+    {
+      id: 'OM12',
+      protocol: 'om',
+      profileId: 'OM',
+      field: '速度模式/巡航/启动方式',
+      address: '0x11模式；0x12巡航；0x13启动',
+      type: 'u8',
+      endian: '单字节',
+      scale: '1；模式0/1/2；巡航0/1；启动0非零1零',
+      unit: '枚举',
+      access: 'W',
+      status: 'needs-hardware-verification',
+    },
+    {
+      id: 'OM14',
+      protocol: 'om',
+      profileId: 'OM',
+      field: '心跳控制',
+      address: '0x30 油门/刹车/状态',
+      type: 'u8×3',
+      endian: '单字节',
+      scale: '1；油门刹车0–255，正值可启动/刹车',
+      unit: '原始控制量',
+      access: 'W/动力',
+      status: 'needs-hardware-verification',
+    },
+  ]);
+
+  assert.deepEqual(rows.map(row => row.id), ['IG15', 'OM12']);
+  assert.deepEqual(rows[0].parsedAddress, { kind: 'modbus-register', register: 0x0111 });
+  assert.equal(rows[0].candidateKind, 'atomic');
+  assert.equal(rows[0].encoding.complete, true);
+  assert.equal(rows[0].risk, 'high');
+  assert.equal(rows[0].productionEnabled, false);
+  assert.equal(rows[1].candidateKind, 'blocked-composite');
+  assert.equal(rows[1].parsedAddress, null);
+  assert.equal(rows[1].encoding.complete, false);
+  assert.equal(rows[1].encoding.blockers.includes('compound-definition-not-split'), true);
+  assert.equal(rows[1].encoding.blockers.includes('address-not-executable'), true);
+});
+
 test('compiler parses raw offsets but keeps missing ranges blocked', async () => {
   const { compileParameterEncoding } = await import(compilerUrl);
   const compiled = compileParameterEncoding({

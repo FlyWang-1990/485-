@@ -30,6 +30,7 @@ test('host parameter registry contains only explicitly encodable definitions', a
     'profileId',
     'address',
     'parsedAddress',
+    'candidateKind',
     'access',
     'dataType',
     'endian',
@@ -50,9 +51,12 @@ test('host parameter registry contains only explicitly encodable definitions', a
   assert.equal(rows.every(row => typeof row.encoding.complete === 'boolean'), true);
   assert.equal(rows.some(row => row.encoding.complete === true), true);
   assert.equal(rows.some(row => row.encoding.complete === false), true);
+  assert.deepEqual([...new Set(rows.map(row => row.protocol))].sort(), ['aio', 'om', 'tb', 'xa']);
   assert.equal(rows.every(row => ['aio', 'om', 'tb', 'xa'].includes(row.protocol)), true);
   assert.equal(rows.every(row => row.productionEnabled === false), true);
   assert.equal(rows.every(row => !row.encoding.complete || (
+    row.candidateKind === 'atomic'
+    &&
     row.parsedAddress
     && row.dataType
     && row.endian
@@ -60,6 +64,29 @@ test('host parameter registry contains only explicitly encodable definitions', a
     && (row.range || row.encoding.enum)
   )), true);
 
-  const excludedActions = ['XL21', 'XL22', 'XL24', 'XD24', 'XD28', 'XD32', 'XD34', 'OM14', 'OM18', 'IG13', 'IG15', 'IG28'];
+  const omRows = rows.filter(row => row.protocol === 'om');
+  assert.deepEqual(omRows.map(row => row.id), ['OM12', 'OM13', 'OM15']);
+  assert.equal(omRows.every(row => (
+    row.candidateKind === 'blocked-composite'
+    && row.parsedAddress === null
+    && row.encoding.complete === false
+    && row.productionEnabled === false
+    && row.encoding.blockers.includes('compound-definition-not-split')
+    && row.encoding.blockers.includes('address-not-executable')
+  )), true);
+
+  for (const id of ['IG15', 'IT15', 'IH15']) {
+    const row = rows.find(item => item.id === id);
+    assert.deepEqual(row.parsedAddress, {
+      kind: 'modbus-register',
+      register: 0x0111,
+    });
+    assert.equal(row.candidateKind, 'atomic');
+    assert.equal(row.risk, 'high');
+    assert.equal(row.productionEnabled, false);
+    assert.equal(row.encoding.complete, true);
+  }
+
+  const excludedActions = ['XL21', 'XL22', 'XL24', 'XD24', 'XD28', 'XD32', 'XD34', 'OM14', 'OM16', 'OM17', 'OM18', 'IG13', 'IG28'];
   assert.deepEqual(rows.filter(row => excludedActions.includes(row.id)), []);
 });

@@ -9,6 +9,7 @@
       "command": 18,
       "field": "speed"
     },
+    "candidateKind": "atomic",
     "access": "W",
     "dataType": "u8",
     "endian": "none",
@@ -38,6 +39,7 @@
       "command": 19,
       "field": "voltage"
     },
+    "candidateKind": "atomic",
     "access": "W",
     "dataType": "u16",
     "endian": "BE",
@@ -66,6 +68,7 @@
       "command": 20,
       "field": "current"
     },
+    "candidateKind": "atomic",
     "access": "W",
     "dataType": "u16",
     "endian": "BE",
@@ -94,6 +97,7 @@
       "command": 21,
       "field": "sw"
     },
+    "candidateKind": "atomic",
     "access": "W",
     "dataType": "u8",
     "endian": "none",
@@ -129,6 +133,7 @@
       "command": 29,
       "field": "ratio"
     },
+    "candidateKind": "atomic",
     "access": "W",
     "dataType": "u8",
     "endian": "none",
@@ -157,6 +162,7 @@
       "command": 45,
       "field": "param.speed"
     },
+    "candidateKind": "atomic",
     "access": "W",
     "dataType": "integer",
     "endian": "JSON",
@@ -185,6 +191,7 @@
       "command": 46,
       "field": "param.voltage"
     },
+    "candidateKind": "atomic",
     "access": "W",
     "dataType": "integer",
     "endian": "JSON",
@@ -213,6 +220,7 @@
       "command": 47,
       "field": "param.current"
     },
+    "candidateKind": "atomic",
     "access": "W",
     "dataType": "integer",
     "endian": "JSON",
@@ -232,11 +240,101 @@
     }
   },
   {
+    "id": "OM12",
+    "protocol": "om",
+    "profileId": "OM",
+    "address": "0x11模式；0x12巡航；0x13启动",
+    "parsedAddress": null,
+    "candidateKind": "blocked-composite",
+    "access": "W",
+    "dataType": "u8",
+    "endian": "none",
+    "scale": 1,
+    "offset": 0,
+    "range": null,
+    "risk": "standard",
+    "validationStatus": "needs-hardware-verification",
+    "productionEnabled": false,
+    "encoding": {
+      "complete": false,
+      "kind": "scalar",
+      "enum": null,
+      "blockers": [
+        "compound-definition-not-split",
+        "address-not-executable",
+        "range-or-enum-not-explicit"
+      ]
+    }
+  },
+  {
+    "id": "OM13",
+    "protocol": "om",
+    "profileId": "OM",
+    "address": "0x15/0x16/0x17 byte[1]",
+    "parsedAddress": null,
+    "candidateKind": "blocked-composite",
+    "access": "W",
+    "dataType": "u8",
+    "endian": "none",
+    "scale": 1,
+    "offset": 0,
+    "range": null,
+    "risk": "standard",
+    "validationStatus": "needs-hardware-verification",
+    "productionEnabled": false,
+    "encoding": {
+      "complete": false,
+      "kind": "scalar",
+      "enum": null,
+      "blockers": [
+        "compound-definition-not-split",
+        "address-not-executable",
+        "range-or-enum-not-explicit"
+      ]
+    }
+  },
+  {
+    "id": "OM15",
+    "protocol": "om",
+    "profileId": "OM",
+    "address": "0x18尾灯闪烁/0x70油门响应",
+    "parsedAddress": null,
+    "candidateKind": "blocked-composite",
+    "access": "W",
+    "dataType": "u8",
+    "endian": "none",
+    "scale": 1,
+    "offset": 0,
+    "range": null,
+    "risk": "standard",
+    "validationStatus": "needs-hardware-verification",
+    "productionEnabled": false,
+    "encoding": {
+      "complete": false,
+      "kind": "enum",
+      "enum": [
+        {
+          "value": 0,
+          "name": "关"
+        },
+        {
+          "value": 1,
+          "name": "开"
+        }
+      ],
+      "blockers": [
+        "compound-definition-not-split",
+        "address-not-executable"
+      ]
+    }
+  },
+  {
     "id": "T0903",
     "protocol": "tb",
     "profileId": "TB-09",
     "address": "A100.lo",
     "parsedAddress": null,
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u8",
     "endian": "BE",
@@ -262,6 +360,7 @@
     "profileId": "TB-110",
     "address": "A100.lo",
     "parsedAddress": null,
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u8",
     "endian": "BE",
@@ -287,6 +386,7 @@
     "profileId": "TB-09",
     "address": "A100.lo",
     "parsedAddress": null,
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u8",
     "endian": "BE",
@@ -315,6 +415,7 @@
       "kind": "modbus-register",
       "register": 45649
     },
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -334,6 +435,35 @@
     }
   },
   {
+    "id": "IG15",
+    "protocol": "aio",
+    "profileId": "IG-G",
+    "address": "0111",
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 273
+    },
+    "candidateKind": "atomic",
+    "access": "RW",
+    "dataType": "u16",
+    "endian": "BE",
+    "scale": 1,
+    "offset": 0,
+    "range": {
+      "min": 0,
+      "max": 1500
+    },
+    "risk": "high",
+    "validationStatus": "needs-hardware-verification",
+    "productionEnabled": false,
+    "encoding": {
+      "complete": true,
+      "kind": "scalar",
+      "enum": null,
+      "blockers": []
+    }
+  },
+  {
     "id": "IG17",
     "protocol": "aio",
     "profileId": "IG-G",
@@ -342,6 +472,7 @@
       "kind": "modbus-register",
       "register": 276
     },
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -369,6 +500,7 @@
       "kind": "modbus-register",
       "register": 280
     },
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -389,6 +521,35 @@
     }
   },
   {
+    "id": "IT15",
+    "protocol": "aio",
+    "profileId": "IG-T",
+    "address": "0111",
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 273
+    },
+    "candidateKind": "atomic",
+    "access": "RW",
+    "dataType": "u16",
+    "endian": "BE",
+    "scale": 1,
+    "offset": 0,
+    "range": {
+      "min": 0,
+      "max": 1500
+    },
+    "risk": "high",
+    "validationStatus": "needs-hardware-verification",
+    "productionEnabled": false,
+    "encoding": {
+      "complete": true,
+      "kind": "scalar",
+      "enum": null,
+      "blockers": []
+    }
+  },
+  {
     "id": "IT17",
     "protocol": "aio",
     "profileId": "IG-T",
@@ -397,6 +558,7 @@
       "kind": "modbus-register",
       "register": 276
     },
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -424,6 +586,7 @@
       "kind": "modbus-register",
       "register": 280
     },
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -444,6 +607,35 @@
     }
   },
   {
+    "id": "IH15",
+    "protocol": "aio",
+    "profileId": "IG-H",
+    "address": "0111",
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 273
+    },
+    "candidateKind": "atomic",
+    "access": "RW",
+    "dataType": "u16",
+    "endian": "BE",
+    "scale": 1,
+    "offset": 0,
+    "range": {
+      "min": 0,
+      "max": 1500
+    },
+    "risk": "high",
+    "validationStatus": "needs-hardware-verification",
+    "productionEnabled": false,
+    "encoding": {
+      "complete": true,
+      "kind": "scalar",
+      "enum": null,
+      "blockers": []
+    }
+  },
+  {
     "id": "IH17",
     "protocol": "aio",
     "profileId": "IG-H",
@@ -452,6 +644,7 @@
       "kind": "modbus-register",
       "register": 276
     },
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -479,6 +672,7 @@
       "kind": "modbus-register",
       "register": 280
     },
+    "candidateKind": "atomic",
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",

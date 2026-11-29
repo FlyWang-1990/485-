@@ -1,4 +1,5 @@
 const allowedProtocols = new Set(['xa', 'om', 'tb', 'aio']);
+const blockedCompositeIds = new Set(['OM12', 'OM13', 'OM15']);
 
 const normalizeAccess = access => /(^|[^A-Z])RW([^A-Z]|$)/.test(access) || access.includes('R/W') ? 'RW' : 'W';
 
@@ -6,12 +7,11 @@ const isWritable = access => /(^|[^A-Z])(?:W|RW)([^A-Z]|$)|R\/W/.test(access);
 
 const isActionOrWorkflow = entry => {
   const text = `${entry.field} ${entry.address} ${entry.access}`;
-  return /升级|复位|重启|心跳|临时触点|远程调试|内部调试|透传|绑定|解绑|恢复出厂|清除|校准|标定|开ACC|启动\/熄火|断动力|使能动力|功能控制|防盗|电机锁|电池仓锁|车辆\/电池锁|外部锁操作|锁电机|电池锁驱动|进入模式|大灯|前灯|尾灯/.test(text)
+  return /升级|复位|重启|心跳|临时触点|远程调试|内部调试|透传|绑定|解绑|恢复出厂|清除|校准|标定|开ACC|启动\/熄火|断动力|功能控制|防盗|电机锁|电池仓锁|车辆\/电池锁|外部锁操作|锁电机|电池锁驱动|进入模式|大灯|前灯|尾灯/.test(text)
     || /W\/(?:锁|复位|绑定|标定|工程|升级)/.test(entry.access);
 };
 
 const isCompoundDefinition = entry => {
-  if (entry.field.includes('/')) return true;
   if (/[；、/+×]/.test(entry.address)) return true;
   return /[×/+]|各|数组|object|opaque|string|位域|bits|候选|等/.test(entry.type);
 };
@@ -25,6 +25,11 @@ export const isAtomicParameterCandidate = entry => {
   if (entry.address === '—' || entry.type === '—' || entry.type === 'empty') return false;
   if (isActionOrWorkflow(entry)) return false;
   return !isCompoundDefinition(entry);
+};
+
+const candidateKindFor = entry => {
+  if (blockedCompositeIds.has(entry.id)) return 'blocked-composite';
+  return isAtomicParameterCandidate(entry) ? 'atomic' : null;
 };
 
 const parseDataType = text => {
@@ -129,14 +134,26 @@ export const compileParameterEncoding = entry => {
   };
 };
 
-export const compileParameterRegistry = entries => entries.filter(isAtomicParameterCandidate).map(entry => {
+export const compileParameterRegistry = entries => entries.map(entry => ({ entry, candidateKind: candidateKindFor(entry) }))
+  .filter(candidate => candidate.candidateKind)
+  .map(({ entry, candidateKind }) => {
   const compiled = compileParameterEncoding(entry);
+  const encoding = candidateKind === 'blocked-composite' ? {
+    ...compiled.encoding,
+    complete: false,
+    blockers: [...new Set([
+      'compound-definition-not-split',
+      'address-not-executable',
+      ...compiled.encoding.blockers,
+    ])],
+  } : compiled.encoding;
   return {
     id: entry.id,
     protocol: entry.protocol,
     profileId: entry.profileId,
     address: entry.address,
-    parsedAddress: compiled.parsedAddress,
+    parsedAddress: candidateKind === 'atomic' ? compiled.parsedAddress : null,
+    candidateKind,
     access: normalizeAccess(entry.access),
     dataType: compiled.dataType,
     endian: compiled.endian,
@@ -146,6 +163,6 @@ export const compileParameterRegistry = entries => entries.filter(isAtomicParame
     risk: riskFor(entry),
     validationStatus: entry.status,
     productionEnabled: false,
-    encoding: compiled.encoding,
+    encoding,
   };
 });
