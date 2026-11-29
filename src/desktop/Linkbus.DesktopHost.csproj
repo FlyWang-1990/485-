@@ -14,8 +14,12 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Bridge\fetch-shim.js" />
-    <Content Include="..\..\界面方案D\**\*" Link="ui\%(RecursiveDir)%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\界面方案D\*.html;..\..\界面方案D\*.css;..\..\界面方案D\*.js"
+             Link="ui\%(Filename)%(Extension)">
+      <CopyToOutputDirectory Condition="'$(Configuration)' == 'Release'">Always</CopyToOutputDirectory>
+      <CopyToOutputDirectory Condition="'$(Configuration)' != 'Release'">PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

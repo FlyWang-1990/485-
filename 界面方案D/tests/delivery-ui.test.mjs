@@ -1,6 +1,99 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const releaseFiles = ['index.html', 'workspace.js', 'hardware-integration.js', 'runtime-state.js'];
+const verifierUrl = new URL('../tools/verify-release-ui.mjs', import.meta.url);
+const desktopProject = fileURLToPath(new URL('../../src/desktop/Linkbus.DesktopHost.csproj', import.meta.url));
+const sourceUiDirectory = fileURLToPath(new URL('..', import.meta.url));
+
+async function withReleaseUi(run) {
+  const directory = await mkdtemp(join(tmpdir(), 'linkbus-release-ui-'));
+  try {
+    for (const file of releaseFiles) {
+      await copyFile(new URL(`../${file}`, import.meta.url), join(directory, file));
+    }
+    await run(directory);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+function verifyReleaseUi(directory) {
+  return spawnSync(process.execPath, [fileURLToPath(verifierUrl), directory], { encoding: 'utf8' });
+}
+
+test('build identity is visible in the delivered shell', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const identity = html.match(/<[^>]+id="buildIdentity"[^>]*>([^<]+)<\/[^>]+>/)?.[1]?.trim();
+
+  assert.equal(identity, 'Release UI · source-synced');
+});
+
+test('build identity verifier accepts matching release UI and rejects hash drift', async () => {
+  await withReleaseUi(async directory => {
+    const matching = verifyReleaseUi(directory);
+    assert.equal(matching.status, 0, matching.stderr || matching.stdout);
+    assert.match(matching.stdout, /PASS/);
+
+    await writeFile(join(directory, 'workspace.js'), '// stale release file\n', 'utf8');
+    const stale = verifyReleaseUi(directory);
+    assert.notEqual(stale.status, 0);
+    assert.match(`${stale.stdout}\n${stale.stderr}`, /workspace\.js.*hash mismatch/i);
+  });
+});
+
+test('build identity verifier rejects banned delivery text', async () => {
+  await withReleaseUi(async directory => {
+    await writeFile(join(directory, 'runtime-state.js'), 'const label = "参数审计";\n', 'utf8');
+    const result = verifyReleaseUi(directory);
+
+    assert.notEqual(result.status, 0);
+    assert.match(`${result.stdout}\n${result.stderr}`, /runtime-state\.js.*参数审计/);
+  });
+});
+
+test('build identity verifier recursively rejects banned text in extra delivered runtime files', async () => {
+  await withReleaseUi(async directory => {
+    const nestedDirectory = join(directory, 'nested');
+    await mkdir(nestedDirectory);
+    await writeFile(join(nestedDirectory, 'diagnostics.js'), 'const label = "升级审计";\n', 'utf8');
+    const result = verifyReleaseUi(directory);
+
+    assert.notEqual(result.status, 0);
+    assert.match(`${result.stdout}\n${result.stderr}`, /nested[\\/]diagnostics\.js.*升级审计/);
+  });
+});
+
+test('Release UI content includes every root runtime asset and no development artifacts', async () => {
+  const result = spawnSync('dotnet', [
+    'msbuild',
+    desktopProject,
+    '-getItem:Content',
+    '-property:Configuration=Release',
+  ], { encoding: 'utf8', cwd: dirname(desktopProject) });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+
+  const content = JSON.parse(result.stdout).Items.Content;
+  const delivered = content
+    .filter(item => /^ui[\\/]/.test(item.Link || ''))
+    .map(item => ({
+      file: item.Link.replace(/^ui[\\/]/, '').replaceAll('\\', '/'),
+      output: item.CopyToOutputDirectory,
+      publish: item.CopyToPublishDirectory,
+    }))
+    .sort((left, right) => left.file.localeCompare(right.file));
+  const expected = (await readdir(sourceUiDirectory, { withFileTypes: true }))
+    .filter(entry => entry.isFile() && /\.(?:html|css|js)$/i.test(entry.name))
+    .map(entry => ({ file: entry.name, output: 'Always', publish: 'PreserveNewest' }))
+    .sort((left, right) => left.file.localeCompare(right.file));
+
+  assert.deepEqual(delivered, expected);
+});
 
 test('production scripts contain no simulated connection owner', async () => {
   const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
