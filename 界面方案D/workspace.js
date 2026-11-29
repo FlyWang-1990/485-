@@ -21,6 +21,58 @@
   const integratedTargetBaud = { 'vehicle-control': '9600', 'electronic-control': '115200' };
   const dockStates = new Map(['service', 'library', 'report'].map(name => [name, { direction: 'all', paused: false, frozen: [], cutoff: 0, selected: -1 }]));
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+  let runtimeContextKey = '';
+
+  function runtimeSession() {
+    return globalThis.LinkbusRuntime?.getState?.() || {};
+  }
+
+  function sessionProtocol(runtime = runtimeSession()) {
+    return families.includes(runtime.protocol) ? runtime.protocol : 'xa';
+  }
+
+  function resetWorkspaceContext() {
+    selected = 0;
+    parameterDrafts.clear();
+    parameterWriteStatus.clear();
+    firmwareFile = null;
+    firmwareIdentityBefore = null;
+    firmwareIdentityAfter = null;
+    firmwareFailure = null;
+    batchRecords.length = 0;
+    batchWaitingForNext = false;
+    lastBatchDeviceKey = '';
+    $('firmwareFile').value = '';
+    $('firmwareFileSummary').textContent = '尚未选择固件文件';
+    $('firmwareProgress').value = 0;
+    $('firmwareProgressText').textContent = '0%';
+    $('firmwareLog').textContent = '等待选择文件并连接真实设备。';
+    for (const dock of dockStates.values()) {
+      dock.paused = false;
+      dock.frozen = [];
+      dock.cutoff = 0;
+      dock.selected = -1;
+    }
+  }
+
+  function syncProtocolSelectors(family) {
+    for (const id of ['protocol', 'libraryProtocol', 'debugProtocol', 'serviceProtocol']) {
+      if ($(id).value !== family) $(id).value = family;
+    }
+  }
+
+  function reconcileRuntime(runtime) {
+    const family = sessionProtocol(runtime);
+    const contextKey = `${family}|${runtime.profile || runtime.detectedProfile || ''}|${runtime.connectionGeneration ?? 0}`;
+    if (runtimeContextKey && runtimeContextKey !== contextKey) resetWorkspaceContext();
+    runtimeContextKey = contextKey;
+    syncProtocolSelectors(family);
+    refreshProfiles(runtime);
+    renderDebug(runtime);
+    renderService(runtime);
+    renderOperations();
+    for (const name of dockStates.keys()) renderPageFrameDock(name, runtime);
+  }
 
   function setView(view) {
     $('liveView').hidden = view !== 'live';
@@ -35,9 +87,8 @@
     if (view === 'report') renderPageFrameDock('report');
   }
 
-  function refreshProfiles() {
-    const family = $('protocol').value;
-    const runtime = globalThis.LinkbusRuntime?.getState?.() || {};
+  function refreshProfiles(runtime = runtimeSession()) {
+    const family = sessionProtocol(runtime);
     const profiles = [...new Map(entries.filter(row => row.protocol === family).map(row => [row.profileId, row.profile])).entries()];
     $('debugProfile').innerHTML = '<option value="">自动识别中</option>' + profiles.map(([id, label]) => `<option value="${id}">${id} · ${label}</option>`).join('');
     const detected = runtime.protocol === family ? (runtime.detectedProfile || runtime.profile || '') : '';
@@ -45,9 +96,8 @@
     $('debugDetectedProfile').textContent = detected || '等待真实帧';
   }
 
-  function renderDebug() {
-    const family = $('protocol').value;
-    const runtime = globalThis.LinkbusRuntime?.getState?.() || {};
+  function renderDebug(runtime = runtimeSession()) {
+    const family = sessionProtocol(runtime);
     const frames = runtime.protocol === family && Array.isArray(runtime.frames) ? runtime.frames.filter(frame => frame.source === 'device') : [];
     const direction = $('debugDirection').value;
     const shown = frames.map((frame, index) => ({ ...frame, index })).filter(frame => direction === 'all' || frame.dir === direction);
@@ -70,33 +120,29 @@
     if ($('debugAutoScroll').checked && !paused) $('debugFrames').scrollTop = $('debugFrames').scrollHeight;
   }
 
-  function latestResponse() { return [...protocols[$('protocol').value].frames].reverse().find(frame => frame.dir === 'RX'); }
-
-  function identityItems(family, profile, rows, definitions) {
+  function identityItems(runtime, rows) {
     const findValue = pattern => rows.find(row => pattern.test(`${row.register} ${row.note}`))?.value;
-    const versionDefinition = definitions.find(row => /软件版本|固件版本|软硬件.*版本|版本信息/.test(`${row.test} ${row.field}`));
+    const device = runtime.device || runtime.identity || runtime.deviceIdentity || {};
     return [
-      { label: '协议版本', value: findValue(/协议版本/) || protocols[family].detail, note: '当前运行协议' },
-      { label: '厂商', value: names[family], note: '当前协议厂商' },
-      { label: '型号', value: findValue(/型号|设备类型/) || profile, note: findValue(/型号|设备类型/) ? '当前响应' : '当前 Profile' },
-      { label: '软件版本', value: findValue(/软件版本|固件版本/) || '待设备读取', note: versionDefinition ? `${versionDefinition.id} · ${versionDefinition.source}` : '协议库未提供独立读取字段' }
+      { label: '协议版本', value: findValue(/协议版本/) || device.protocolVersion || '未读取', note: '当前会话设备响应' },
+      { label: '厂商', value: device.manufacturer || '未读取', note: '当前会话设备身份' },
+      { label: '型号', value: findValue(/型号|设备类型/) || device.model || '未读取', note: '当前会话设备身份' },
+      { label: '软件版本', value: findValue(/软件版本|固件版本/) || device.softwareVersion || device.firmwareVersion || device.firmware || '未读取', note: '当前会话设备响应' }
     ];
   }
 
-  function renderService() {
-    const family = $('protocol').value;
-    const runtime = globalThis.LinkbusRuntime?.getState?.() || {};
-    const frame = runtime.connected === true && runtime.latestFrame?.source === 'device' ? runtime.latestFrame : null;
-    const rows = runtime.protocol === family ? (runtime.deviceState?.rows || frame?.rows || []) : [];
-    const profile = runtime.protocol === family ? (runtime.detectedProfile || runtime.profile || '') : '';
+  function renderService(runtime = runtimeSession()) {
+    const family = sessionProtocol(runtime);
+    const frame = runtime.latestFrame?.source === 'device' ? runtime.latestFrame : null;
+    const rows = Array.isArray(runtime.deviceState?.rows) ? runtime.deviceState.rows : [];
+    const profile = runtime.detectedProfile || runtime.profile || '';
     const definitions = entries.filter(row => row.protocol === family && (!profile || row.profileId === profile));
     const unknown = rows.filter(row => /不支持|未定义|未知/.test(`${row.value} ${row.note}`));
     const runtimeFrames = runtime.protocol === family && Array.isArray(runtime.frames)
       ? runtime.frames.filter(item => item.source === 'device')
       : [];
-    const faultFrames = runtimeFrames.length ? runtimeFrames : frame ? [frame] : [];
-    const faultState = globalThis.LinkbusFaultUiModel.buildFaultState({ entries, protocol: family, profile, frames: faultFrames });
-    const identities = identityItems(family, profile, rows, definitions);
+    const faultState = globalThis.LinkbusFaultUiModel.buildFaultState({ entries, protocol: family, profile, frames: runtimeFrames });
+    const identities = identityItems(runtime, rows);
     $('serviceSummary').innerHTML = `<div class="service-status"><b class="${frame ? 'status-ok' : ''}">${frame ? '已汇总真实设备响应' : '协议库诊断视图'}</b><span>${names[family]} · ${protocols[family].detail}</span><small>${frame ? `${frame.time} · 真实设备数据` : `${definitions.length} 条当前协议定义`}</small></div><div class="service-summary-stat"><strong>${faultState.activeCount}</strong><span>当前故障项</span></div><div class="service-summary-stat"><strong>${unknown.length}</strong><span>不支持 / 未定义</span></div><div class="service-summary-stat"><strong>${faultState.items.length}</strong><span>协议故障项</span></div>`;
     $('serviceValues').innerHTML = identities.map(item => `<div class="service-row service-identity"><span>${item.label}</span><b>${item.value}</b><small>${item.note}</small></div>`).join('') + rows.filter(row => !/故障|fault/i.test(`${row.field} ${row.register} ${row.note}`)).map(row => `<div class="service-row"><span>${row.field || row.note}</span><b>${row.value}</b><small>${row.register} · ${row.type}</small></div>`).join('');
     $('serviceFindings').innerHTML = faultState.items.map(item => `<article class="fault-capsule ${item.active ? 'active-fault' : ''}" data-fault-key="${escapeHtml(item.key)}"><header><span class="fault-lamp"></span><b>${escapeHtml(item.name)}</b><strong>${item.active ? escapeHtml(item.value) : '正常'}</strong></header>${item.active ? `<div class="fault-frame"><span>故障帧</span><code>${escapeHtml(item.frameHex || '—')}</code></div>` : `<small>${escapeHtml(item.source)}</small>`}</article>`).join('') || '<div class="fault-empty"><b>当前协议没有可追溯的故障定义</b><span>不推测协议库未定义的问题。</span></div>';
@@ -130,7 +176,7 @@
 
   function serialGate() {
     const state = globalThis.LinkbusRuntime?.getState?.() || {};
-    const family = $('protocol').value;
+    const family = sessionProtocol(state);
     const profile = $('debugProfile').value || state.detectedProfile || state.profile || '';
     const protocolMatched = state.protocol === family;
     return {
@@ -155,8 +201,8 @@
   }
 
   function currentParameterValue(row) {
-    const runtime = globalThis.LinkbusRuntime?.getState?.() || {};
-    const parsed = runtime.protocol === $('protocol').value ? (runtime.deviceState?.rows || []) : [];
+    const runtime = runtimeSession();
+    const parsed = runtime.deviceState?.rows || [];
     if (!parsed.length) return '未读取';
     const definitionText = `${row.field} ${row.test}`;
     const semanticPatterns = [/协议版本/, /软件版本|固件版本/, /电压/, /电流/, /速度|转速/, /温度/, /故障/, /载人|载重/, /电量|SOC/, /型号|设备类型/, /厂商/];
@@ -174,7 +220,7 @@
   }
 
   function renderParameterEditor() {
-    const family = $('protocol').value;
+    const family = sessionProtocol();
     const profile = $('debugProfile').value;
     const rows = entries.filter(row => row.protocol === family && (!profile || row.profileId === profile) && !/升级|固件|BOOT|擦除|分包/i.test(`${row.access} ${row.test} ${row.field}`));
     const classified = rows.map(row => ({ row, classification: parameterClassification(row) }));
@@ -198,6 +244,8 @@
     $('parameterEditorRows').querySelectorAll('input[data-parameter-id]').forEach(input => input.addEventListener('input', () => {
       parameterDrafts.set(input.dataset.parameterId, input.value.trim());
       parameterWriteStatus.set(input.dataset.parameterId, { state: 'idle', text: input.value.trim() ? '待写入' : '等待修改值' });
+      const drafts = [...parameterDrafts].filter(([, value]) => value).map(([definitionId, value]) => ({ definitionId, value }));
+      globalThis.LinkbusRuntime?.publish?.({ parameterDraft: drafts.at(-1) || null, parameterDrafts: drafts });
       renderParameterEditor();
     }));
     $('parameterEditorRows').querySelectorAll('[data-write-parameter]').forEach(button => button.addEventListener('click', () => writeSingleParameter(button.dataset.writeParameter)));
@@ -211,7 +259,7 @@
   }
 
   function upgradeDefinitions() {
-    const family = $('protocol').value;
+    const family = sessionProtocol();
     const profile = $('debugProfile').value;
     const definitions = entries.filter(row => row.protocol === family && (!profile || row.profileId === profile) && /升级|固件|BOOT|擦除|分包|CRC/i.test([row.access, row.test, row.field, row.address].join(' ')));
     if (family !== 'aio') return definitions;
@@ -344,12 +392,15 @@
   async function inspectFirmwareFile(file) {
     firmwareFile = file || null;
     if (!file) {
+      globalThis.LinkbusRuntime?.publish?.({ upgradeDraft: null, upgradeDrafts: [] });
       $('firmwareFileSummary').textContent = '尚未选择固件文件';
       renderFirmwareUpgrade();
       return;
     }
     const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
     const sha256 = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
+    const draft = { fileName: file.name, size: file.size, sha256 };
+    globalThis.LinkbusRuntime?.publish?.({ upgradeDraft: draft, upgradeDrafts: [draft] });
     $('firmwareFileSummary').innerHTML = `<b>${file.name}</b><span>${file.size} B · SHA-256 ${sha256.slice(0, 16)}…</span>`;
     renderFirmwareUpgrade();
   }
@@ -533,12 +584,11 @@
     URL.revokeObjectURL(link.href);
   }
 
-  function renderPageFrameDock(name) {
+  function renderPageFrameDock(name, runtime = runtimeSession()) {
     const root = $(`${name}FrameDock`);
     if (!root) return;
     const dock = dockStates.get(name);
-    const runtime = globalThis.LinkbusRuntime?.getState?.() || {};
-    const liveFrames = runtime.protocol === $('protocol').value && Array.isArray(runtime.frames) ? runtime.frames.filter(frame => !frame.hidden && frame.ts >= dock.cutoff) : [];
+    const liveFrames = Array.isArray(runtime.frames) ? runtime.frames.filter(frame => !frame.hidden && frame.ts >= dock.cutoff) : [];
     const sourceFrames = dock.paused ? dock.frozen : liveFrames;
     const filtered = sourceFrames.filter(frame => dock.direction === 'all' || frame.dir === dock.direction);
     if (dock.selected < 0 || dock.selected >= filtered.length) dock.selected = Math.max(0, filtered.length - 1);
@@ -560,9 +610,8 @@
       $('protocol').value = family;
       $('protocol').dispatchEvent(new Event('change', { bubbles: true }));
     }
-    if ($('debugProtocol').value !== family) $('debugProtocol').value = family;
-    if ($('serviceProtocol').value !== family) $('serviceProtocol').value = family;
-    if ($('libraryProtocol').value !== family) $('libraryProtocol').value = family;
+    if (runtimeSession().protocol !== family) globalThis.LinkbusRuntime?.transition?.({ type: 'protocol-selected', protocol: family });
+    syncProtocolSelectors(family);
     selected = 1;
     write('linkbus.protocolFamily', family);
     refreshProfiles();
@@ -574,7 +623,7 @@
 
   function exportDiagnosis() {
     const family = $('protocol').value;
-    const runtime = globalThis.LinkbusRuntime?.getState?.() || {};
+    const runtime = runtimeSession();
     const frame = runtime.connected === true && runtime.latestFrame?.source === 'device' ? runtime.latestFrame : null;
     const rows = runtime.protocol === family ? (runtime.deviceState?.rows || []) : [];
     const report = ['LINKBUS 售后诊断记录（真实采集）', `工单：${$('serviceTicket').value}`, `协议：${names[family]} · ${protocols[family].detail}`, `时间：${new Date().toLocaleString()}`, frame ? `设备报文：${frame.hex}` : '无真实设备采集数据。', ...rows.map(row => `${row.register},${row.note},${row.value},${row.type}`)].join('\n');
@@ -612,7 +661,7 @@
     const first = frame?.rows?.[0];
     openLibrary(first?.register || '');
   });
-  $('serviceRefreshButton').addEventListener('click', renderService);
+  $('serviceRefreshButton').addEventListener('click', () => renderService());
   $('serviceExportButton').addEventListener('click', exportDiagnosis);
   $('parameterEditorTab').addEventListener('click', () => { operationTab = 'editor'; renderOperations(); });
   $('firmwareUpgradeTab').addEventListener('click', () => { operationTab = 'firmware'; renderOperations(); });
@@ -620,6 +669,7 @@
   $('upgradeTarget').addEventListener('change', () => {
     $('upgradeBaud').value = integratedTargetBaud[$('upgradeTarget').value] || '9600';
     firmwareFile = null;
+    globalThis.LinkbusRuntime?.publish?.({ upgradeDraft: null, upgradeDrafts: [] });
     $('firmwareFile').value = '';
     $('firmwareFileSummary').textContent = '尚未选择固件文件';
     firmwareIdentityAfter = null;
@@ -639,16 +689,7 @@
   const savedProtocol = read('linkbus.protocolFamily', 'xa');
   $('protocol').value = families.includes(savedProtocol) ? savedProtocol : 'xa';
   $('protocol').dispatchEvent(new Event('change', { bubbles: true }));
-  refreshProfiles();
-  renderDebug();
-  renderService();
-  renderOperations();
-  for (const name of dockStates.keys()) renderPageFrameDock(name);
-  globalThis.LinkbusRuntime?.subscribe?.(() => {
-    refreshProfiles();
-    if (!$('debugView').hidden) { renderDebug(); renderOperations(); }
-    if (!$('serviceView').hidden) renderService();
-    for (const name of dockStates.keys()) renderPageFrameDock(name);
-  });
+  reconcileRuntime(runtimeSession());
+  globalThis.LinkbusRuntime?.subscribe?.(reconcileRuntime);
   setInterval(() => { if (!$('serviceView').hidden) renderService(); }, 1500);
 })();

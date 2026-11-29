@@ -25,6 +25,11 @@
 
   const hostAvailable = () => location.protocol === 'https:' && location.hostname === 'app.local';
   const currentProtocol = () => $('protocol').value;
+  const runtimeSession = () => globalThis.LinkbusRuntime.getState();
+  const runtimeFrames = () => {
+    const runtime = runtimeSession();
+    return runtime.protocol === currentProtocol() && Array.isArray(runtime.frames) ? runtime.frames : [];
+  };
   const download = (name, content, type) => {
     const url = URL.createObjectURL(new Blob([content], { type }));
     const link = document.createElement('a');
@@ -49,8 +54,10 @@
   }
 
   function renderFrames() {
-    const visible = frames.filter(frame => !frame.hidden && frame.protocol === currentProtocol() && (frame.source === 'device' || frame.source === 'import') && (frameDirection === 'all' || frame.dir === frameDirection));
-    const faultCatalog = globalThis.LinkbusFaultUiModel.buildFaultCatalog(globalThis.LinkbusProtocolLibraryEntries || [], currentProtocol(), deviceState.detectedProfile || '');
+    const runtime = runtimeSession();
+    const sessionFrames = runtimeFrames();
+    const visible = sessionFrames.filter(frame => !frame.hidden && (frame.source === 'device' || frame.source === 'import') && (frameDirection === 'all' || frame.dir === frameDirection));
+    const faultCatalog = globalThis.LinkbusFaultUiModel.buildFaultCatalog(globalThis.LinkbusProtocolLibraryEntries || [], currentProtocol(), runtime.detectedProfile || '');
     const groups = [['TX', visible.filter(frame => frame.dir === 'TX')], ['RX', visible.filter(frame => frame.dir === 'RX')]];
     $('frameList').innerHTML = groups.filter(([, rows]) => rows.length).map(([direction, rows]) => `<section class="frame-group"><h3>${direction === 'RX' ? '接收 RX' : '发送 TX'}<small>${rows.length} 条</small></h3>${rows.map(frame => { const fault = globalThis.LinkbusFaultUiModel.frameHasActiveFault(frame, faultCatalog); return `<button class="frame ${selectedFrame === frame ? 'selected' : ''} ${fault ? 'fault-frame-active' : ''}" data-frame-key="${visible.indexOf(frame)}" ${fault ? 'data-fault-frame="true"' : ''}><time>${escapeHtml(frame.time)}</time><b class="${frame.dir.toLowerCase()}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code>${frame.source === 'import' ? `<small class="frame-source">文件导入报文</small>` : ''}</button>`; }).join('')}</section>`).join('') || '<p class="empty">设备未连接，请连接设备</p>';
     $('frameList').querySelectorAll('[data-frame-key]').forEach(button => button.addEventListener('click', () => {
@@ -61,9 +68,9 @@
     $('frameList').querySelectorAll('.frame').forEach(button => button.addEventListener('dblclick', () => {
       button.classList.toggle('expanded');
     }));
-    const tx = frames.filter(frame => frame.source === 'device' && frame.dir === 'TX').length;
-    const rx = frames.filter(frame => frame.source === 'device' && frame.dir === 'RX').length;
-    $('frameList').closest('.panel').querySelector('footer').innerHTML = `<span><b class="${state.connected ? 'green-dot' : 'session-offline-dot'}"></b><span id="communicationState">${state.connected ? state.busState === 'active' ? '已连接 · 总线有数据' : '已连接 · 总线静默监听' : '串口未连接'}</span></span><span>设备 TX ${tx}</span><span>设备 RX ${rx}</span><span>导入 ${frames.filter(frame => frame.source === 'import').length}</span>`;
+    const tx = sessionFrames.filter(frame => frame.source === 'device' && frame.dir === 'TX').length;
+    const rx = sessionFrames.filter(frame => frame.source === 'device' && frame.dir === 'RX').length;
+    $('frameList').closest('.panel').querySelector('footer').innerHTML = `<span><b class="${runtime.connected ? 'green-dot' : 'session-offline-dot'}"></b><span id="communicationState">${runtime.connected ? state.busState === 'active' ? '已连接 · 总线有数据' : '已连接 · 总线静默监听' : '串口未连接'}</span></span><span>设备 TX ${tx}</span><span>设备 RX ${rx}</span><span>导入 ${sessionFrames.filter(frame => frame.source === 'import').length}</span>`;
     if (followLatestFrame) requestAnimationFrame(() => {
       const latestFault = [...$('frameList').querySelectorAll('[data-fault-frame="true"]')].at(-1);
       if (latestFault) latestFault.scrollIntoView({ block: 'nearest' });
@@ -72,7 +79,7 @@
   }
   function renderSelectedFrame() {
     const parserDirection = $('parserDirection').value;
-    const visible = globalThis.LinkbusLiveUiModel.recentParsedFrames(frames, currentProtocol(), parserDirection, 80);
+    const visible = globalThis.LinkbusLiveUiModel.recentParsedFrames(runtimeFrames(), currentProtocol(), parserDirection, 80);
     if (!visible.length) {
       $('parseRows').innerHTML = '<p class="empty">当前筛选条件下没有可解析报文。</p>';
       $('parseBasis').textContent = `${protocols[currentProtocol()].detail} · 当前协议库`;
@@ -94,7 +101,7 @@
       return `<section class="parse-group ${frame === selectedFrame ? 'selected' : ''}"><div class="parse-raw-line"><time>[${escapeHtml(frame.time)}]</time><b class="${frame.dir.toLowerCase()}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code></div><h3><span>${escapeHtml(groupTitle)}</span><small>${escapeHtml(summary)}</small></h3>${body}</section>`;
     }).join('') + (hasDeviceIdentity ? `<section class="parse-group identity-summary"><h3><span>当前设备信息汇总 · 持续保留</span><small>来自本次真实设备响应与当前协议库</small></h3>${identityRows.map(row => `<div class="parse-row tone-${escapeHtml(row.tone)}"><code>${escapeHtml(row.bytes)}</code><span>${escapeHtml(row.type)}</span><span>${escapeHtml(row.unit)}</span><span>${escapeHtml(row.field)}</span><b>${escapeHtml(row.value)}</b><strong>${escapeHtml(row.status)}</strong><small>${escapeHtml(row.description)}</small></div>`).join('')}</section>` : '');
     const latest = visible.at(-1);
-    $('parseBasis').textContent = latest.source === 'import' ? `${protocols[latest.protocol].detail} · 导入校验` : `${protocols[currentProtocol()].detail} · ${deviceState.detectedProfile || '自动识别中'}`;
+    $('parseBasis').textContent = latest.source === 'import' ? `${protocols[latest.protocol].detail} · 导入校验` : `${protocols[currentProtocol()].detail} · ${runtimeSession().detectedProfile || '自动识别中'}`;
     $("parseRows").ondblclick = () => $("parseRows").classList.toggle("expanded");
     if (followLatestFrame) requestAnimationFrame(() => { $("parseRows").scrollTop = $("parseRows").scrollHeight; });
   }
@@ -108,14 +115,16 @@
   }
 
   function runtimeDevice() {
-    return globalThis.LinkbusLiveUiModel.runtimeDeviceModel(deviceState, protocols[currentProtocol()]);
+    const runtime = runtimeSession();
+    return runtime.device || globalThis.LinkbusLiveUiModel.runtimeDeviceModel(runtime.deviceState || globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol()), protocols[currentProtocol()]);
   }
 
   function renderDeviceIdentity() {
     const panel = $('deviceIdentity');
+    const runtime = runtimeSession();
     const device = runtimeDevice();
     const items = globalThis.LinkbusLiveUiModel.buildDeviceIdentityItems(device);
-    panel.hidden = state.connected !== true;
+    panel.hidden = runtime.connected !== true;
     $('deviceIdentityProtocol').textContent = protocols[currentProtocol()].name;
     $('deviceIdentityStatus').textContent = items.some(item => item.value !== '—') ? '真实设备响应 · 实时更新' : '等待当前协议设备信息响应';
     $('deviceIdentityItems').innerHTML = items.map(item => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd></div>`).join('');
@@ -127,7 +136,7 @@
       hostAvailable: hostAvailable(),
       baud: Number($('baud').value),
       deviceState,
-      device: runtimeDevice(),
+      device: globalThis.LinkbusLiveUiModel.runtimeDeviceModel(deviceState, protocols[currentProtocol()]),
       ...extra,
     });
   }
@@ -225,16 +234,20 @@
   }
 
   function replaceWithImportedFrames(importedFrames) {
+    globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' });
+    const runtime = runtimeSession();
     const normalized = importedFrames.map(frame => {
       const { connectionGeneration, ...rest } = frame || {};
-      return { ...rest, source: 'import' };
+      return { ...rest, protocol: currentProtocol(), connectionGeneration: runtime.connectionGeneration, source: 'import' };
     });
     frames.splice(0, frames.length, ...normalized);
+    for (const frame of normalized) globalThis.LinkbusRuntime.transition({ type: 'frame-recorded', protocol: currentProtocol(), connectionGeneration: runtime.connectionGeneration, frame });
     selectedFrame = frames.at(-1) || null;
   }
 
   function renderMetrics() {
-    const models = globalThis.LinkbusLiveUiModel.buildMetricModels(deviceState, state, currentProtocol());
+    const runtime = runtimeSession();
+    const models = globalThis.LinkbusLiveUiModel.buildMetricModels(runtime.deviceState || globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol()), { ...state, connected: runtime.connected }, currentProtocol());
     const metrics = $('metrics');
     if (!metrics.children.length) metrics.innerHTML = models.map(model => `<div class="metric-pill"><span>${model.label}</span><b>—</b><small></small><em>等待实测数据</em></div>`).join('');
     [...metrics.children].forEach((metric, index) => {
@@ -318,8 +331,10 @@
 
   function addImported(protocol, rawHex, timestamp = Date.now()) {
     const parsed = globalThis.LinkbusFrameParser.parseImportedFrame(protocol, rawHex);
-    const frame = { ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: 'RX', hex: parsed.rawHex || String(rawHex), label: '文件导入报文', source: 'import', protocol, checksum: parsed.checksum === 'valid' ? 'CRC 通过' : parsed.checksum === 'invalid' ? 'CRC/结构错误' : '未核验', rows: parsed.rows, meta: parsed.meta, notice: parsed.notice };
+    const connectionGeneration = runtimeSession().connectionGeneration;
+    const frame = { ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: 'RX', hex: parsed.rawHex || String(rawHex), label: '文件导入报文', source: 'import', protocol, connectionGeneration, checksum: parsed.checksum === 'valid' ? 'CRC 通过' : parsed.checksum === 'invalid' ? 'CRC/结构错误' : '未核验', rows: parsed.rows, meta: parsed.meta, notice: parsed.notice };
     frames.push(frame);
+    globalThis.LinkbusRuntime.transition({ type: 'frame-recorded', protocol, connectionGeneration, frame });
     selectedFrame = frame;
     renderFrames();
     renderSelectedFrame();
@@ -507,22 +522,28 @@
   }
 
   function sessionData() {
+    const runtime = runtimeSession();
+    const sessionFrames = runtimeFrames();
     return {
       format: 'LINKBUS-SESSION-1', startedAt: sessionStarted, exportedAt: new Date().toISOString(),
-      protocol: currentProtocol(), protocolName: protocols[currentProtocol()].name,
-      connection: { connected: state.connected === true, state: state.state || 'offline', port: state.port || '', requestedPort: state.requestedPort || '', baud: Number($('baud').value), dataBits: Number($('dataBits').value), parity: $('parity').value, stopBits: $('stopBits').value, error: state.error || '' },
-      frames: frames.map(frame => ({ ...frame })),
-      summary: { deviceTx: frames.filter(frame => frame.source === 'device' && frame.dir === 'TX').length, deviceRx: frames.filter(frame => frame.source === 'device' && frame.dir === 'RX').length, imported: frames.filter(frame => frame.source === 'import').length }
+      protocol: runtime.protocol, protocolName: protocols[runtime.protocol].name,
+      connection: { connected: runtime.connected === true, state: runtime.connected ? 'connected' : 'offline', port: runtime.serial?.port || '', requestedPort: state.requestedPort || '', baud: Number($('baud').value), dataBits: Number($('dataBits').value), parity: $('parity').value, stopBits: $('stopBits').value, error: state.error || '' },
+      frames: sessionFrames.map(frame => ({ ...frame })),
+      summary: {
+        realRx: sessionFrames.filter(frame => frame.source === 'device' && frame.dir === 'RX').length,
+        realTx: sessionFrames.filter(frame => frame.source === 'device' && frame.dir === 'TX').length,
+        imported: sessionFrames.filter(frame => frame.source === 'import').length,
+      }
     };
   }
 
   function exportCsv() {
     const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
-    const rows = [['Timestamp', 'Source', 'Direction', 'Protocol', 'Port', 'HEX', 'Checksum', 'Note'], ...frames.map(frame => [new Date(frame.ts).toISOString(), frame.source, frame.dir, frame.protocol, frame.port || state.port || '', frame.hex, frame.checksum, frame.label])];
+    const rows = [['Timestamp', 'Source', 'Direction', 'Protocol', 'Port', 'HEX', 'Checksum', 'Note'], ...runtimeFrames().map(frame => [new Date(frame.ts).toISOString(), frame.source, frame.dir, frame.protocol, frame.port || runtimeSession().serial?.port || '', frame.hex, frame.checksum, frame.label])];
     download(`LINKBUS-${currentProtocol()}-frames.csv`, '\ufeff' + rows.map(row => row.map(quote).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
   }
 
-  function exportJsonl() { download(`LINKBUS-${currentProtocol()}-frames.jsonl`, frames.map(frame => JSON.stringify(frame)).join('\n') + (frames.length ? '\n' : ''), 'application/x-ndjson;charset=utf-8'); }
+  function exportJsonl() { const sessionFrames = runtimeFrames(); download(`LINKBUS-${currentProtocol()}-frames.jsonl`, sessionFrames.map(frame => JSON.stringify(frame)).join('\n') + (sessionFrames.length ? '\n' : ''), 'application/x-ndjson;charset=utf-8'); }
 
   function crc32(bytes) {
     let crc = 0xFFFFFFFF;
@@ -550,8 +571,8 @@
 
   function buildReportHtml() {
     const session = sessionData();
-    const rows = frames.filter(frame => frame.source !== 'demo').map(frame => `<tr><td>${escapeHtml(frame.time)}</td><td>${escapeHtml(frame.dir)}</td><td><code>${escapeHtml(frame.hex)}</code></td><td>${escapeHtml(frame.checksum || '')}</td><td>${escapeHtml(frame.label || '')}</td></tr>`).join('');
-    return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>LINKBUS 检测报告</title><style>body{font:14px "Microsoft YaHei",sans-serif;margin:32px;color:#173856}h1{font-size:24px}dl{display:grid;grid-template-columns:110px 1fr;gap:8px}dt{color:#617589}dd{margin:0}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #d9e2eb;padding:8px;text-align:left;vertical-align:top}th{background:#f4f7fa}code{white-space:pre-wrap;word-break:break-all}</style><h1>LINKBUS 实测检测报告</h1><p>使用 Edge、Chrome 或其他浏览器直接打开本 HTML 文件，无需安装专用软件。报告只包含本次真实采集或导入记录，不包含演示帧。</p><dl><dt>开始时间</dt><dd>${escapeHtml(session.startedAt)}</dd><dt>导出时间</dt><dd>${escapeHtml(session.exportedAt)}</dd><dt>协议</dt><dd>${escapeHtml(session.protocolName)} · ${escapeHtml(protocols[session.protocol].detail)}</dd><dt>设备配置</dt><dd>${escapeHtml($('deviceConfig').selectedOptions[0]?.textContent || '未选择')}</dd><dt>串口状态</dt><dd>${escapeHtml(session.connection.state)} ${escapeHtml(session.connection.port)}</dd><dt>真实 RX</dt><dd>${session.summary.deviceRx}</dd><dt>真实 TX</dt><dd>${session.summary.deviceTx}</dd><dt>导入报文</dt><dd>${session.summary.imported}</dd><dt>连接错误</dt><dd>${escapeHtml(session.connection.error)}</dd></dl><table><thead><tr><th>时间</th><th>方向</th><th>HEX 报文</th><th>校验</th><th>说明</th></tr></thead><tbody>${rows || '<tr><td colspan="5">本次会话没有报文。</td></tr>'}</tbody></table></html>`;
+    const rows = session.frames.map(frame => `<tr><td>${escapeHtml(frame.time)}</td><td>${escapeHtml(frame.dir)}</td><td><code>${escapeHtml(frame.hex)}</code></td><td>${escapeHtml(frame.checksum || '')}</td><td>${escapeHtml(frame.label || '')}</td></tr>`).join('');
+    return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>LINKBUS 检测报告</title><style>body{font:14px "Microsoft YaHei",sans-serif;margin:32px;color:#173856}h1{font-size:24px}dl{display:grid;grid-template-columns:110px 1fr;gap:8px}dt{color:#617589}dd{margin:0}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #d9e2eb;padding:8px;text-align:left;vertical-align:top}th{background:#f4f7fa}code{white-space:pre-wrap;word-break:break-all}</style><h1>LINKBUS 实测检测报告</h1><p>使用 Edge、Chrome 或其他浏览器直接打开本 HTML 文件，无需安装专用软件。报告只包含本次真实采集或导入记录，不包含演示帧。</p><dl><dt>开始时间</dt><dd>${escapeHtml(session.startedAt)}</dd><dt>导出时间</dt><dd>${escapeHtml(session.exportedAt)}</dd><dt>协议</dt><dd>${escapeHtml(session.protocolName)} · ${escapeHtml(protocols[session.protocol].detail)}</dd><dt>设备配置</dt><dd>${escapeHtml($('deviceConfig').selectedOptions[0]?.textContent || '未选择')}</dd><dt>串口状态</dt><dd>${escapeHtml(session.connection.state)} ${escapeHtml(session.connection.port)}</dd><dt>真实 RX</dt><dd>${session.summary.realRx}</dd><dt>真实 TX</dt><dd>${session.summary.realTx}</dd><dt>导入报文</dt><dd>${session.summary.imported}</dd><dt>连接错误</dt><dd>${escapeHtml(session.connection.error)}</dd></dl><table><thead><tr><th>时间</th><th>方向</th><th>HEX 报文</th><th>校验</th><th>说明</th></tr></thead><tbody>${rows || '<tr><td colspan="5">本次会话没有报文。</td></tr>'}</tbody></table></html>`;
   }
 
   function exportReportHtml() {
@@ -559,8 +580,8 @@
   }
   function exportSession() {
     const session = sessionData();
-    const report = `<!doctype html><meta charset="utf-8"><title>LINKBUS 会话报告</title><h1>LINKBUS 实测会话报告</h1><p>报告仅汇总本次会话记录，不包含演示帧。</p><dl><dt>开始时间</dt><dd>${escapeHtml(session.startedAt)}</dd><dt>协议</dt><dd>${escapeHtml(session.protocolName)} · ${escapeHtml(protocols[session.protocol].detail)}</dd><dt>串口状态</dt><dd>${escapeHtml(session.connection.state)} ${escapeHtml(session.connection.port)}</dd><dt>真实 RX</dt><dd>${session.summary.deviceRx}</dd><dt>真实 TX</dt><dd>${session.summary.deviceTx}</dd><dt>导入报文</dt><dd>${session.summary.imported}</dd><dt>连接错误</dt><dd>${escapeHtml(session.connection.error)}</dd></dl><p>无实物数据时，RX/TX 为 0；报告不会使用静态演示帧代填。</p>`;
-    const jsonl = frames.map(frame => JSON.stringify(frame)).join('\n') + (frames.length ? '\n' : '');
+    const report = `<!doctype html><meta charset="utf-8"><title>LINKBUS 会话报告</title><h1>LINKBUS 实测会话报告</h1><p>报告仅汇总本次会话记录，不包含演示帧。</p><dl><dt>开始时间</dt><dd>${escapeHtml(session.startedAt)}</dd><dt>协议</dt><dd>${escapeHtml(session.protocolName)} · ${escapeHtml(protocols[session.protocol].detail)}</dd><dt>串口状态</dt><dd>${escapeHtml(session.connection.state)} ${escapeHtml(session.connection.port)}</dd><dt>真实 RX</dt><dd>${session.summary.realRx}</dd><dt>真实 TX</dt><dd>${session.summary.realTx}</dd><dt>导入报文</dt><dd>${session.summary.imported}</dd><dt>连接错误</dt><dd>${escapeHtml(session.connection.error)}</dd></dl><p>无实物数据时，RX/TX 为 0；报告不会使用静态演示帧代填。</p>`;
+    const jsonl = session.frames.map(frame => JSON.stringify(frame)).join('\n') + (session.frames.length ? '\n' : '');
     makeZip([['session.json', JSON.stringify(session, null, 2)], ['frames.jsonl', jsonl], ['report.html', report]]);
   }
 

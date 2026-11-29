@@ -215,6 +215,7 @@ test('index.html can render when opened directly from the file system', async ()
       const frame = { dir: 'RX', time: '12:00:00', hex: '5A 10 0A 20 01 00', source: 'device', protocol: 'om', connectionGeneration, rows: [{ register: '0x20', type: 'Uint8', value: '控制器故障', note: '故障码' }] };
       globalThis.LinkbusRuntime.transition({ type: 'frame-recorded', protocol: 'om', connectionGeneration, frame });
     });
+    assert.equal(await page.locator('#serviceFindings .fault-capsule.active-fault').count() > 0, true);
     await page.locator('#serviceRefreshButton').click();
     assert.equal(await page.locator('#serviceFindings .fault-capsule.active-fault').count() > 0, true);
     assert.match(await page.locator('#serviceFindings .fault-capsule.active-fault').first().innerText(), /故障帧/);
@@ -283,6 +284,113 @@ test('runtime state carries real frames across live, debug, and service views', 
     assert.match(result.service, /真实设备响应/);
     assert.doesNotMatch(result.service, /模拟诊断|演示数据/);
     assert.match(result.values, /79%/);
+  } finally { await browser.close(); }
+});
+
+test('five pages discard TB production session evidence when production selector switches to AIO', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(appUrl);
+    await page.locator('#protocol').selectOption('tb');
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM8', connectedAt: 100 });
+      globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'TB-110' });
+      const connectionGeneration = globalThis.LinkbusRuntime.getState().connectionGeneration;
+      const identityRow = { register: '0xA101', type: 'ASCII', field: '设备型号', value: 'TB-110', note: '真实身份响应', timestamp: 1 };
+      const metricRow = { register: '0xB207.hi', type: 'Uint8', field: 'BMS SOC', value: '79%', note: '真实指标 TB-METRIC-79', timestamp: 1 };
+      const faultRow = { register: '0xA304.bit0', type: 'Bit', field: '控制器故障', value: '开启', rawValue: 1, status: '开启', note: 'A304 故障状态', timestamp: 1 };
+      const rows = [identityRow, metricRow, faultRow];
+      const frame = {
+        dir: 'RX', time: '12:00:00', ts: 1000, hex: '04 03 06 54 42 4F 01 A3 04', source: 'device', checksum: 'CRC 通过',
+        protocol: 'tb', connectionGeneration, label: 'TB-110 A304 production response', rows,
+      };
+      globalThis.LinkbusRuntime.transition({ type: 'frame-recorded', protocol: 'tb', connectionGeneration, frame });
+      globalThis.LinkbusRuntime.publish({
+        role: '04',
+        deviceState: { protocol: 'tb', detectedProfile: 'TB-110', values: { model: identityRow, soc: metricRow, fault: faultRow }, registers: { '0xA101': identityRow, '0xB207.hi': metricRow, '0xA304.bit0': faultRow }, rows, updatedAt: 1 },
+        device: { manufacturer: '泰比特', model: 'TB-110', softwareVersion: 'TB-SW-1.0' },
+        identity: { model: 'TB-110', serialNumber: 'TB-SN-001' }, deviceIdentity: { model: 'TB-110', serialNumber: 'TB-SN-001' },
+        metrics: [{ id: 'soc', label: 'TB-METRIC', value: '79%' }], faults: [{ id: 'A304', active: true, value: '开启', frameHex: frame.hex }],
+        parameterDraft: { definitionId: 'TB-PARAM', value: '41' }, parameterDrafts: [{ definitionId: 'TB-PARAM', value: '41' }],
+        parameterTransaction: { id: 'TB-PARAM-TX', state: 'blocked' }, parameterTransactions: [{ id: 'TB-PARAM-TX', state: 'blocked' }],
+        upgradeDraft: { fileName: 'TB-UPGRADE-FW.bin' }, upgradeDrafts: [{ fileName: 'TB-UPGRADE-FW.bin' }],
+        upgradeTransaction: { id: 'TB-UPGRADE-TX', state: 'blocked' }, upgradeTransactions: [{ id: 'TB-UPGRADE-TX', state: 'blocked' }],
+        evidence: { realRxCount: 1, realTxCount: 0, importedCount: 0, sourceDefinitionIds: ['A101', 'A304', 'B207'] },
+      });
+    });
+    await page.locator('[data-view="live"]').click();
+    assert.equal(await page.locator('#protocol').inputValue(), 'tb');
+    await page.locator('[data-view="debug"]').click();
+    assert.equal(await page.locator('#debugFrames .frame').count(), 1);
+    await page.evaluate(() => {
+      const input = document.querySelector('#parameterEditorRows input[data-parameter-id]');
+      input.value = 'TB-PARAM-DRAFT-41';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.getByRole('tab', { name: '升级程序' }).click();
+    await page.locator('#firmwareFile').setInputFiles({
+      name: 'TB-UPGRADE-FW.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([0x54, 0x42, 0x11, 0x00]),
+    });
+    await page.waitForFunction(() => document.querySelector('#firmwareFileSummary').textContent.includes('TB-UPGRADE-FW.bin'));
+    await page.locator('[data-view="service"]').click();
+    assert.match(await page.locator('#serviceView').innerText(), /TB-110/);
+    assert.match(await page.locator('#serviceView').innerText(), /A304/);
+    await page.locator('[data-view="library"]').click();
+    assert.equal(await page.locator('#libraryFrameDock [data-dock-frame]').count(), 1);
+    await page.locator('[data-view="report"]').click();
+    assert.equal(await page.locator('#reportFrameDock [data-dock-frame]').count(), 1);
+
+    await page.locator('[data-view="live"]').click();
+    await page.locator('#protocol').selectOption('aio');
+    await page.waitForFunction(() => {
+      const ids = ['protocol', 'libraryProtocol', 'debugProtocol', 'serviceProtocol'];
+      return globalThis.LinkbusRuntime.getState().protocol === 'aio' && ids.every(id => document.getElementById(id).value === 'aio');
+    });
+
+    await page.locator('[data-view="service"]').click();
+    assert.doesNotMatch(await page.locator('#serviceView').innerText(), /TB-110|A304/);
+    assert.equal(await page.locator('#serviceFrameDock [data-dock-frame]').count(), 0);
+    await page.locator('[data-view="library"]').click();
+    assert.equal(await page.locator('#libraryFrameDock [data-dock-frame]').count(), 0);
+    await page.locator('[data-view="report"]').click();
+    assert.equal(await page.locator('#reportFrameDock [data-dock-frame]').count(), 0);
+    await page.locator('[data-view="debug"]').click();
+    await page.getByRole('tab', { name: '升级程序' }).click();
+    const residue = await page.evaluate(() => {
+      const state = globalThis.LinkbusRuntime.getState();
+      const text = id => document.getElementById(id).textContent;
+      return {
+        selectors: ['protocol', 'libraryProtocol', 'debugProtocol', 'serviceProtocol'].map(id => document.getElementById(id).value),
+        runtime: {
+          profile: state.profile, detectedProfile: state.detectedProfile, frames: state.frames.length,
+          deviceState: state.deviceState, identity: state.identity, deviceIdentity: state.deviceIdentity,
+          metrics: state.metrics, faults: state.faults,
+          parameterDraft: state.parameterDraft, parameterDrafts: state.parameterDrafts,
+          parameterTransaction: state.parameterTransaction, parameterTransactions: state.parameterTransactions,
+          upgradeDraft: state.upgradeDraft, upgradeDrafts: state.upgradeDrafts,
+          upgradeTransaction: state.upgradeTransaction, upgradeTransactions: state.upgradeTransactions,
+          evidence: state.evidence,
+        },
+        live: `${text('frameList')} ${text('parseRows')} ${text('deviceIdentity')} ${text('metrics')}`,
+        debug: `${text('debugFrames')} ${text('debugDetectedProfile')} ${text('parameterEditorPanel')} ${text('firmwareUpgradePanel')}`,
+        service: text('serviceView'),
+        library: `${text('protocolLibrary')} ${text('libraryFrameDock')}`,
+        report: text('placeholderView'),
+      };
+    });
+    assert.deepEqual(residue.selectors, ['aio', 'aio', 'aio', 'aio']);
+    assert.deepEqual(residue.runtime, {
+      profile: '', detectedProfile: '', frames: 0, deviceState: null, identity: null, deviceIdentity: null,
+      metrics: [], faults: [], parameterDraft: null, parameterDrafts: [], parameterTransaction: null, parameterTransactions: [],
+      upgradeDraft: null, upgradeDrafts: [], upgradeTransaction: null, upgradeTransactions: [], evidence: null,
+    });
+    for (const [view, text] of Object.entries(residue).filter(([key]) => ['live', 'debug', 'service', 'library', 'report'].includes(key))) {
+      assert.doesNotMatch(text, /TB-110|A304|TB-METRIC|TB-PARAM-DRAFT-41|TB-PARAM-TX|TB-UPGRADE-FW\.bin|TB-UPGRADE-TX/, `${view} retained TB session evidence`);
+    }
+    assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
 
