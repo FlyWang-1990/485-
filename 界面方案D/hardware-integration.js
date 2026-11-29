@@ -118,13 +118,85 @@
     $('deviceIdentityItems').innerHTML = items.map(item => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd></div>`).join('');
   }
 
-  function publishRuntime(extra = {}) {
+  function publishRuntimePresentation(extra = {}) {
     globalThis.LinkbusRuntime.publish({
-      protocol: currentProtocol(), profile: deviceState.detectedProfile, detectedProfile: deviceState.detectedProfile,
-      role: $('modbusSlave').value, connected: state.connected === true, hostAvailable: hostAvailable(),
-      port: state.port || state.requestedPort || '', baud: Number($('baud').value), connectedAt: state.connectedAt || '',
-      frames: frames.filter(item => item.protocol === currentProtocol()), deviceState, device: runtimeDevice(), ...extra
+      role: $('modbusSlave').value,
+      hostAvailable: hostAvailable(),
+      baud: Number($('baud').value),
+      deviceState,
+      device: runtimeDevice(),
+      ...extra,
     });
+  }
+
+  function clearLocalDeviceFrames() {
+    frames.splice(0, frames.length, ...frames.filter(frame => frame.source === 'import'));
+    latestHardwareFrame = null;
+    latestRawHex = '';
+    selectedFrame = null;
+  }
+
+  function resetRealSession() {
+    clearLocalDeviceFrames();
+    stream = createProtocolStream(currentProtocol());
+    modbusRequests.clear();
+    deviceState = globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol());
+  }
+
+  function transitionSerialState(snapshot) {
+    const runtime = globalThis.LinkbusRuntime.getState();
+    const connected = snapshot?.connected === true;
+    if (connected === runtime.connected) return false;
+    resetRealSession();
+    if (connected) {
+      globalThis.LinkbusRuntime.transition({
+        type: 'serial-connected',
+        port: snapshot.port || snapshot.requestedPort || '',
+        connectedAt: snapshot.connectedAt || Date.now(),
+        serial: {
+          baud: Number($('baud').value),
+          dataBits: Number($('dataBits').value),
+          stopBits: $('stopBits').value,
+          parity: $('parity').value,
+        },
+      });
+    } else {
+      globalThis.LinkbusRuntime.transition({ type: 'serial-disconnected' });
+    }
+    return true;
+  }
+
+  function transitionDetectedProfile(profile) {
+    if (!profile || profile === globalThis.LinkbusRuntime.getState().detectedProfile) return;
+    clearLocalDeviceFrames();
+    globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile });
+  }
+
+  function recordDeviceFrame(frame) {
+    const runtime = globalThis.LinkbusRuntime.getState();
+    if (state.connected !== true || runtime.connected !== true || runtime.protocol !== currentProtocol()) return null;
+    const connectionGeneration = runtime.connectionGeneration;
+    const scopedFrame = { ...frame, protocol: currentProtocol(), connectionGeneration };
+    const previousCount = runtime.frames.length;
+    globalThis.LinkbusRuntime.transition({
+      type: 'frame-recorded',
+      protocol: currentProtocol(),
+      connectionGeneration,
+      frame: scopedFrame,
+    });
+    if (globalThis.LinkbusRuntime.getState().frames.length !== previousCount + 1) return null;
+    frames.push(scopedFrame);
+    publishRuntimePresentation();
+    return scopedFrame;
+  }
+
+  function replaceWithImportedFrames(importedFrames) {
+    const normalized = importedFrames.map(frame => {
+      const { connectionGeneration, ...rest } = frame || {};
+      return { ...rest, source: 'import' };
+    });
+    frames.splice(0, frames.length, ...normalized);
+    selectedFrame = frames.at(-1) || null;
   }
 
   function renderMetrics() {
@@ -170,14 +242,16 @@
     const parsed = isRequest ? globalThis.LinkbusFrameParser.parseLiveRequest(currentProtocol(), deviceState.detectedProfile, result.bytes) : globalThis.LinkbusFrameParser.parseLiveResponse(currentProtocol(), deviceState.detectedProfile, result.bytes, matchedRequest);
     if (request) rememberModbusRequest(request, timestamp);
     if (parsed.checksum === 'valid' && parsed.rows?.some(row => row.semantic)) deviceState = globalThis.LinkbusLiveDeviceState.mergeParsedFrame(deviceState, parsed, timestamp);
-    if (parsed.detectedProfile) refreshProfiles();
+    if (parsed.detectedProfile) {
+      transitionDetectedProfile(deviceState.detectedProfile || parsed.detectedProfile);
+      refreshProfiles();
+    }
     const role = result.bytes[0]?.toString(16).padStart(2, '0').toUpperCase();
     if (role && [...$('deviceConfig').options].some(option => option.value === role)) { $('deviceConfig').value = role; $('modbusSlave').value = role; }
     const checksum = result.checksum === 'valid' ? 'CRC 通过' : result.checksum === 'invalid' ? 'CRC 错误' : '长度/功能码待确认';
-    const frame = { ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: isRequest ? 'TX' : 'RX', hex: result.hex, label: `实时完整帧 · ${port}`, source: 'device', frameType: 'parsed', checksum, protocol: currentProtocol(), profile: deviceState.detectedProfile, rows: parsed.rows, meta: parsed.meta, notice: parsed.notice };
-    frames.push(frame);
+    const frame = recordDeviceFrame({ ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: isRequest ? 'TX' : 'RX', hex: result.hex, label: `实时完整帧 · ${port}`, source: 'device', frameType: 'parsed', checksum, profile: deviceState.detectedProfile, rows: parsed.rows, meta: parsed.meta, notice: parsed.notice });
+    if (!frame) return;
     latestRawHex = result.hex;
-    publishRuntime({ latestFrame: frame });
     if (!isRequest && parsed.checksum === 'valid') {
       latestHardwareFrame = frame;
     }
@@ -190,20 +264,21 @@
   function handleXiaoanFrame(result, timestamp, port) {
     const parsed = globalThis.LinkbusFrameParser.parseXiaoanFrame(Uint8Array.from(result.bytes));
     if (parsed.checksum === 'valid') deviceState = globalThis.LinkbusLiveDeviceState.mergeParsedFrame(deviceState, parsed, timestamp);
+    transitionDetectedProfile(deviceState.detectedProfile || parsed.detectedProfile);
     refreshProfiles();
-    const frame = { ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: 'RX', hex: result.hex, label: `小安实时完整帧 · ${port}`, source: 'device', frameType: 'parsed', checksum: parsed.checksum === 'valid' ? 'SUM 通过' : 'SUM 错误', protocol: 'xa', profile: deviceState.detectedProfile, rows: parsed.rows, notice: parsed.notice };
-    frames.push(frame); latestHardwareFrame = frame; latestRawHex = result.hex;
+    const frame = recordDeviceFrame({ ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: 'RX', hex: result.hex, label: `小安实时完整帧 · ${port}`, source: 'device', frameType: 'parsed', checksum: parsed.checksum === 'valid' ? 'SUM 通过' : 'SUM 错误', profile: deviceState.detectedProfile, rows: parsed.rows, notice: parsed.notice });
+    if (!frame) return;
+    latestHardwareFrame = frame; latestRawHex = result.hex;
     if (followLatestFrame) selectedFrame = frame;
-    publishRuntime({ protocol: 'xa', role: '10', latestFrame: frame });
     renderStatus(); renderFrames(); renderSelectedFrame();
   }
 
   function handleUnverifiedBlock(bytes, timestamp, port) {
     const hex = bytes.map(value => value.toString(16).padStart(2, '0').toUpperCase()).join(' ');
-    const frame = { ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: 'RX', hex, label: `真实串口数据块 · ${port}`, source: 'device', frameType: 'raw', checksum: '协议帧边界待确认', protocol: currentProtocol(), profile: '', rows: [], notice: `${protocols[currentProtocol()].name} 当前未识别到已核验完整帧；保留真实字节，不套用其他协议解析。` };
-    frames.push(frame); latestHardwareFrame = frame; latestRawHex = hex;
+    const frame = recordDeviceFrame({ ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: 'RX', hex, label: `真实串口数据块 · ${port}`, source: 'device', frameType: 'raw', checksum: '协议帧边界待确认', profile: '', rows: [], notice: `${protocols[currentProtocol()].name} 当前未识别到已核验完整帧；保留真实字节，不套用其他协议解析。` });
+    if (!frame) return;
+    latestHardwareFrame = frame; latestRawHex = hex;
     if (followLatestFrame) selectedFrame = frame;
-    publishRuntime({ profile: '', detectedProfile: '', latestFrame: frame });
     renderStatus(); renderFrames(); renderSelectedFrame();
   }
 
@@ -260,15 +335,14 @@
     try {
       state = await api('/api/serial/connect', 'POST', config);
       state.error = state.error || (state.connected ? '' : '正在打开串口；等待宿主确认连接状态。');
-      frames.splice(0, frames.length, ...frames.filter(frame => frame.source === 'import'));
-      stream = createProtocolStream(currentProtocol());
-      modbusRequests.clear();
-      deviceState = globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol());
-      selectedFrame = null;
-      publishRuntime({ profile: '', detectedProfile: '', latestFrame: null, frames: [] });
+      if (!transitionSerialState(state)) {
+        resetRealSession();
+        globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' });
+      }
       renderStatus(); renderFrames(); renderSelectedFrame();
     } catch (error) {
       state = { ...state, connected: false, error: error.message };
+      transitionSerialState(state);
       renderStatus();
     }
   }
@@ -276,8 +350,9 @@
   async function disconnect() {
     if (!hostAvailable()) { state = { ...state, connected: false, state: 'offline', error: '浏览器页面不持有串口，请使用桌面版。' }; return renderStatus(); }
     try { state = await api('/api/serial/disconnect', 'POST', {}); }
-    catch (error) { state.error = error.message; }
-    publishRuntime({ connected: false, latestFrame: null, deviceState: globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol()) });
+    catch (error) { state = { ...state, connected: false, error: error.message }; }
+    state = { ...state, connected: false };
+    transitionSerialState(state);
     renderStatus();
   }
 
@@ -286,10 +361,12 @@
     try {
       const snapshot = await api(`/api/serial/status?sinceRx=${rxCursor}&sinceEvent=${eventCursor}`);
       state = snapshot;
+      transitionSerialState(snapshot);
       updatePorts(snapshot.ports);
       for (const item of snapshot.rx || []) {
         rxCursor = Math.max(rxCursor, item.seq);
         if (paused) continue;
+        if (state.connected !== true) continue;
         const bytes = item.hex.trim().split(/\s+/).map(value => Number.parseInt(value, 16)).filter(Number.isFinite);
         if (currentProtocol() === 'xa') {
           const results = stream.push(bytes, item.ts);
@@ -304,6 +381,7 @@
       if ((snapshot.rx || []).length && !paused) { renderFrames(); if (selectedFrame) renderSelectedFrame(); }
     } catch (error) {
       state = { ...state, connected: false, error: error.message };
+      transitionSerialState(state);
       renderStatus();
     }
   }
@@ -344,7 +422,7 @@
           if (name === 'session.json') {
             const session = JSON.parse(new TextDecoder().decode(bytes.slice(start, start + size)));
             if (session.format !== 'LINKBUS-SESSION-1' || !Array.isArray(session.frames)) throw new Error('会话包格式不受支持。');
-            frames.splice(0, frames.length, ...session.frames); selectedFrame = frames.at(-1) || null; renderFrames(); renderSelectedFrame(); return;
+            replaceWithImportedFrames(session.frames); renderFrames(); renderSelectedFrame(); return;
           }
           offset = start + size;
         }
@@ -355,8 +433,7 @@
       try {
         const session = JSON.parse(text);
         if (session.format !== 'LINKBUS-SESSION-1' || !Array.isArray(session.frames)) throw new Error('会话文件格式不受支持。');
-        frames.splice(0, frames.length, ...session.frames);
-        selectedFrame = frames.at(-1) || null;
+        replaceWithImportedFrames(session.frames);
         renderFrames(); renderSelectedFrame();
         return;
       } catch (error) { return showMessage('打开会话失败', error.message); }
@@ -449,10 +526,10 @@
     if (name === 'export-jsonl') return exportJsonl();
     if (name === 'generate-report') return exportReportHtml();
     if (name === 'session-save') return exportSession();
-    if (name === 'session-new') { if (frames.length && !confirm('新建会话将清空当前内存会话记录，请先导出保存。继续？')) return; frames.length = 0; selectedFrame = null; sessionStarted = new Date().toISOString(); rxCursor = 0; eventCursor = 0; renderFrames(); renderSelectedFrame(); return; }
+    if (name === 'session-new') { if (frames.length && !confirm('新建会话将清空当前内存会话记录，请先导出保存。继续？')) return; frames.length = 0; selectedFrame = null; sessionStarted = new Date().toISOString(); rxCursor = 0; eventCursor = 0; globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' }); renderFrames(); renderSelectedFrame(); return; }
     if (name === 'session-open') return $('sessionFileInput').click();
     if (name === 'import-frame') return importDialog();
-    if (name === 'clear-frames') { frames.forEach(frame => frame.hidden = true); selectedFrame = null; renderFrames(); renderSelectedFrame(); return; }
+    if (name === 'clear-frames') { frames.forEach(frame => frame.hidden = true); selectedFrame = null; globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' }); renderFrames(); renderSelectedFrame(); return; }
     if (name === 'pause-capture') {
       paused = !paused;
       stream = createProtocolStream(currentProtocol());
@@ -489,16 +566,11 @@
   $('sessionFileInput').addEventListener('change', event => readTextFile(event.target.files[0], true));
   $('frameFileInput').addEventListener('change', event => readTextFile(event.target.files[0]));
   $('protocol').addEventListener('change', () => {
+    globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: currentProtocol() });
     $('pollMode').value = 'passive';
     $('baud').value = String(protocols[currentProtocol()].baud);
-    stream = createProtocolStream(currentProtocol());
-    modbusRequests.clear();
-    latestHardwareFrame = null;
-    deviceState = globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol());
-    latestRawHex = '';
-    selectedFrame = null;
+    resetRealSession();
     refreshProfiles();
-    publishRuntime({ profile: '', detectedProfile: '', latestFrame: null, frames: [] });
     renderStatus();
     renderFrames();
     renderSelectedFrame();
@@ -506,7 +578,7 @@
   }, true);
     $('deviceConfig').addEventListener('change', () => {
     $('modbusSlave').value = $('deviceConfig').value;
-    globalThis.LinkbusRuntime.publish({ protocol: currentProtocol(), role: $('modbusSlave').value, deviceState });
+    publishRuntimePresentation();
   });
   $('protocolProfile').addEventListener('change', () => {
     renderMetrics();

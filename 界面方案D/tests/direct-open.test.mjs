@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pathToFileURL } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'file:///C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1123-915-0_26.1123.915.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/playwright/index.mjs';
+
+const appUrl = new URL('../index.html', import.meta.url).href;
 
 test('index.html can render when opened directly from the file system', async () => {
   const browser = await chromium.launch({
@@ -20,7 +21,7 @@ test('index.html can render when opened directly from the file system', async ()
     });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.goto(appUrl);
     await page.waitForTimeout(500);
 
     assert.equal(await page.locator('#metrics > div').count(), 4);
@@ -176,8 +177,13 @@ test('index.html can render when opened directly from the file system', async ()
     assert.match(diagnosisExport, /无真实设备采集数据/);
     assert.doesNotMatch(diagnosisExport, /样例解析|演示响应|0x006B/);
     await page.evaluate(() => {
-      const frame = { dir: 'RX', time: '12:00:00', hex: '5A 10 0A 20 01 00', source: 'device', rows: [{ register: '0x20', type: 'Uint8', value: '控制器故障', note: '故障码' }] };
-      globalThis.LinkbusRuntime.publish({ protocol: 'om', profile: document.querySelector('#debugProfile').value, connected: true, latestFrame: frame, frames: [frame] });
+      globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'om' });
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM8', connectedAt: 100 });
+      const connectionGeneration = globalThis.LinkbusRuntime.getState().connectionGeneration;
+      const profile = document.querySelector('#debugProfile').value;
+      if (profile) globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile });
+      const frame = { dir: 'RX', time: '12:00:00', hex: '5A 10 0A 20 01 00', source: 'device', protocol: 'om', connectionGeneration, rows: [{ register: '0x20', type: 'Uint8', value: '控制器故障', note: '故障码' }] };
+      globalThis.LinkbusRuntime.transition({ type: 'frame-recorded', protocol: 'om', connectionGeneration, frame });
     });
     await page.locator('#serviceRefreshButton').click();
     assert.equal(await page.locator('#serviceFindings .fault-capsule.active-fault').count() > 0, true);
@@ -209,7 +215,7 @@ test('stream parser follows latest frame without fabricating engineering metrics
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
     const page = await browser.newPage();
-    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.goto(appUrl);
     await page.selectOption('#protocol', 'tb');
     await page.selectOption('#deviceConfig', '04');
     const result = await page.evaluate(() => {
@@ -228,14 +234,18 @@ test('runtime state carries real frames across live, debug, and service views', 
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
     const page = await browser.newPage();
-    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.goto(appUrl);
     const result = await page.evaluate(() => {
       const protocol = document.querySelector('#protocol');
       protocol.value = 'tb';
       protocol.dispatchEvent(new Event('change', { bubbles: true }));
       const row = { register: '0xB207.hi', type: 'Uint8', value: '79%', field: 'BMS SOC', note: '真实响应', timestamp: 1 };
-      const frame = { dir: 'RX', time: '12:00:00', hex: '04 03 02 4F 4F 01 80', source: 'device', checksum: 'CRC 通过', protocol: 'tb', rows: [row] };
-      globalThis.LinkbusRuntime.publish({ protocol: 'tb', profile: 'TB-110', detectedProfile: 'TB-110', role: '04', connected: true, latestFrame: frame, frames: [frame], deviceState: { protocol: 'tb', detectedProfile: 'TB-110', values: { soc: row }, registers: { '0xB207.hi': row }, rows: [row], updatedAt: 1 } });
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM8', connectedAt: 100 });
+      globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'TB-110' });
+      const connectionGeneration = globalThis.LinkbusRuntime.getState().connectionGeneration;
+      const frame = { dir: 'RX', time: '12:00:00', hex: '04 03 02 4F 4F 01 80', source: 'device', checksum: 'CRC 通过', protocol: 'tb', connectionGeneration, rows: [row] };
+      globalThis.LinkbusRuntime.transition({ type: 'frame-recorded', protocol: 'tb', connectionGeneration, frame });
+      globalThis.LinkbusRuntime.publish({ role: '04', deviceState: { protocol: 'tb', detectedProfile: 'TB-110', values: { soc: row }, registers: { '0xB207.hi': row }, rows: [row], updatedAt: 1 } });
       document.querySelector('[data-view="service"]').click();
       return { protocol: document.querySelector('#protocol').value, service: document.querySelector('#serviceSummary').textContent, values: document.querySelector('#serviceValues').textContent };
     });
@@ -243,6 +253,37 @@ test('runtime state carries real frames across live, debug, and service views', 
     assert.match(result.service, /真实设备响应/);
     assert.doesNotMatch(result.service, /模拟诊断|演示数据/);
     assert.match(result.values, /79%/);
+  } finally { await browser.close(); }
+});
+
+test('runtime transitions reject late serial frames and clear identity after disconnect', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(appUrl);
+    const result = await page.evaluate(() => {
+      const transition = globalThis.LinkbusRuntime.transition.bind(globalThis.LinkbusRuntime);
+      const events = [];
+      globalThis.LinkbusRuntime.transition = event => {
+        events.push(event);
+        return transition(event);
+      };
+      const protocol = document.querySelector('#protocol');
+      protocol.value = 'tb';
+      protocol.dispatchEvent(new Event('change', { bubbles: true }));
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM8', connectedAt: 100 });
+      const generation = globalThis.LinkbusRuntime.getState().connectionGeneration;
+      globalThis.LinkbusRuntime.publish({ device: { model: 'TB-110' }, deviceIdentity: { model: 'TB-110' } });
+      globalThis.LinkbusRuntime.transition({ type: 'serial-disconnected' });
+      globalThis.LinkbusRuntime.transition({ type: 'frame-recorded', connectionGeneration: generation, frame: { protocol: 'tb', source: 'device', connectionGeneration: generation } });
+      return { events, state: globalThis.LinkbusRuntime.getState() };
+    });
+    assert.equal(result.events.some(event => event.type === 'protocol-selected' && event.protocol === 'tb'), true);
+    assert.deepEqual(result.state.frames, []);
+    assert.equal(result.state.latestFrame, null);
+    assert.equal(result.state.device, null);
+    assert.equal(result.state.deviceIdentity, null);
+    assert.equal(result.state.connected, false);
   } finally { await browser.close(); }
 });
 
@@ -270,7 +311,7 @@ test('parser keeps multiple recent frame groups instead of replacing the previou
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
     const page = await browser.newPage();
-    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.goto(appUrl);
     await page.selectOption('#protocol', 'tb');
     await page.evaluate(() => document.querySelector('[data-command="import-frame"]').click());
     await page.fill('#importHexInput', '04 03 02 00 00 74 44');
@@ -287,7 +328,7 @@ test('imported real TB request and response renders seven columns with expanded 
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.goto(appUrl);
     await page.selectOption('#protocol', 'tb');
     await page.evaluate(() => document.querySelector('[data-command="import-frame"]').click());
     await page.fill('#importHexInput', 'TX: 04 03 A3 18 00 01 26 1C\nRX: 04 03 02 A3 00 0C B4');
@@ -306,7 +347,7 @@ test("AIO firmware upgrade target is explicit and other protocols keep the origi
  const browser = await chromium.launch({ executablePath: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true });
  try {
   const page = await browser.newPage();
-  await page.goto(pathToFileURL("D:/ChatGPT/485上位机/界面方案D/index.html").href);
+  await page.goto(appUrl);
   await page.locator("[data-view=debug]").click();
   await page.locator("#debugProtocol").selectOption("aio");
   await page.getByRole("tab", { name: "升级程序" }).click();
@@ -361,14 +402,16 @@ test('verified serial bridge can execute parameter write and firmware upgrade wo
       };
       globalThis.confirm = () => true;
     });
-    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.goto(appUrl);
     await page.locator('[data-view="debug"]').click();
     await page.locator('#debugProtocol').selectOption('xa');
     await page.evaluate(() => {
       const row = globalThis.LinkbusProtocolLibraryEntries.find(item => item.id === 'XL17');
       Object.assign(row, { productionEnabled: 'true', hardware: '实机已验证', status: 'source-confirmed', difference: '已完成实机验证' });
       const device = globalThis.__testHardware.getState().device;
-      globalThis.LinkbusRuntime.publish({ protocol: 'xa', profile: 'XL', detectedProfile: 'XL', connected: true, hostAvailable: true, hardware: globalThis.__testHardware, device, powerStable: true, upgradeAllowed: true });
+      if (!globalThis.LinkbusRuntime.getState().connected) globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM8', connectedAt: 100 });
+      globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'XL' });
+      globalThis.LinkbusRuntime.publish({ hostAvailable: true, hardware: globalThis.__testHardware, device, powerStable: true, upgradeAllowed: true });
     });
     await page.getByRole('tab', { name: '参数修改' }).click();
     const parameterInput = page.locator('[data-parameter-id="XL17"]');
@@ -388,7 +431,9 @@ test('verified serial bridge can execute parameter write and firmware upgrade wo
     await page.locator('#debugProtocol').selectOption('om');
     await page.evaluate(() => {
       const device = globalThis.__testHardware.getState().device;
-      globalThis.LinkbusRuntime.publish({ protocol: 'om', profile: 'OMI', detectedProfile: 'OMI', connected: true, hostAvailable: true, hardware: globalThis.__testHardware, device, powerStable: true, upgradeAllowed: true });
+      globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'om' });
+      globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'OMI' });
+      globalThis.LinkbusRuntime.publish({ hostAvailable: true, hardware: globalThis.__testHardware, device, powerStable: true, upgradeAllowed: true });
     });
     await page.getByRole('tab', { name: '升级程序' }).click();
     assert.equal(await page.locator('#firmwarePreflightRows li').count() >= 6, true);
@@ -431,7 +476,7 @@ test('欧米升级保持阻断且不调用升级桥', async () => {
       };
       globalThis.confirm = () => true;
     });
-    await page.goto(pathToFileURL('D:/ChatGPT/485上位机/界面方案D/index.html').href);
+    await page.goto(appUrl);
     await page.locator('[data-view="debug"]').click();
     await page.locator('#debugProtocol').selectOption('om');
     await page.getByRole('tab', { name: '升级程序' }).click();
