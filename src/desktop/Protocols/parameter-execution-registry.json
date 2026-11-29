@@ -4,6 +4,11 @@
     "protocol": "xa",
     "profileId": "XA-L",
     "address": "0x12 speed",
+    "parsedAddress": {
+      "kind": "xiaan-field",
+      "command": 18,
+      "field": "speed"
+    },
     "access": "W",
     "dataType": "u8",
     "endian": "none",
@@ -28,6 +33,11 @@
     "protocol": "xa",
     "profileId": "XA-L",
     "address": "0x13 voltage",
+    "parsedAddress": {
+      "kind": "xiaan-field",
+      "command": 19,
+      "field": "voltage"
+    },
     "access": "W",
     "dataType": "u16",
     "endian": "BE",
@@ -51,6 +61,11 @@
     "protocol": "xa",
     "profileId": "XA-L",
     "address": "0x14 current",
+    "parsedAddress": {
+      "kind": "xiaan-field",
+      "command": 20,
+      "field": "current"
+    },
     "access": "W",
     "dataType": "u16",
     "endian": "BE",
@@ -74,6 +89,11 @@
     "protocol": "xa",
     "profileId": "XA-L",
     "address": "0x15 sw",
+    "parsedAddress": {
+      "kind": "xiaan-field",
+      "command": 21,
+      "field": "sw"
+    },
     "access": "W",
     "dataType": "u8",
     "endian": "none",
@@ -94,114 +114,6 @@
         {
           "value": 1,
           "name": "开"
-        }
-      ],
-      "blockers": []
-    }
-  },
-  {
-    "id": "XL21",
-    "protocol": "xa",
-    "profileId": "XA-L",
-    "address": "0x16 sw",
-    "access": "W",
-    "dataType": "u8",
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": true,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 0,
-          "name": "关"
-        },
-        {
-          "value": 1,
-          "name": "开"
-        }
-      ],
-      "blockers": []
-    }
-  },
-  {
-    "id": "XL22",
-    "protocol": "xa",
-    "profileId": "XA-L",
-    "address": "0x17 magic=A5",
-    "access": "W",
-    "dataType": "u8",
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XL23",
-    "protocol": "xa",
-    "profileId": "XA-L",
-    "address": "0x18 sw bit0联动/1助力/2电力/3解限速/4断动力",
-    "access": "W",
-    "dataType": null,
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XL24",
-    "protocol": "xa",
-    "profileId": "XA-L",
-    "address": "0x19 sw",
-    "access": "W",
-    "dataType": "u8",
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": true,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 1,
-          "name": "开"
-        },
-        {
-          "value": 0,
-          "name": "关"
         }
       ],
       "blockers": []
@@ -212,6 +124,11 @@
     "protocol": "xa",
     "profileId": "XA-L",
     "address": "0x1D ratio",
+    "parsedAddress": {
+      "kind": "xiaan-field",
+      "command": 29,
+      "field": "ratio"
+    },
     "access": "W",
     "dataType": "u8",
     "endian": "none",
@@ -231,110 +148,15 @@
     }
   },
   {
-    "id": "XL26",
-    "protocol": "xa",
-    "profileId": "XA-L",
-    "address": "0x22 event=01解锁/02上锁 + reserved[4]",
-    "access": "W",
-    "dataType": null,
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XL27",
-    "protocol": "xa",
-    "profileId": "XA-L",
-    "address": "0x24 batteryType + reserved[15]",
-    "access": "W",
-    "dataType": null,
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XL28",
-    "protocol": "xa",
-    "profileId": "XA-L",
-    "address": "0x25 instruFlag、soc、voltage、remainMiles",
-    "access": "W",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XL29",
-    "protocol": "xa",
-    "profileId": "XA-L",
-    "address": "0x26 sw、overWeightThs、overLoadThs",
-    "access": "W",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
     "id": "XD16",
     "protocol": "xa",
     "profileId": "XA-D",
     "address": "c=45 param.speed",
+    "parsedAddress": {
+      "kind": "xiaan-json-field",
+      "command": 45,
+      "field": "param.speed"
+    },
     "access": "W",
     "dataType": "integer",
     "endian": "JSON",
@@ -358,6 +180,11 @@
     "protocol": "xa",
     "profileId": "XA-D",
     "address": "c=46 param.voltage",
+    "parsedAddress": {
+      "kind": "xiaan-json-field",
+      "command": 46,
+      "field": "param.voltage"
+    },
     "access": "W",
     "dataType": "integer",
     "endian": "JSON",
@@ -381,6 +208,11 @@
     "protocol": "xa",
     "profileId": "XA-D",
     "address": "c=47 param.current",
+    "parsedAddress": {
+      "kind": "xiaan-json-field",
+      "command": 47,
+      "field": "param.current"
+    },
     "access": "W",
     "dataType": "integer",
     "endian": "JSON",
@@ -400,661 +232,11 @@
     }
   },
   {
-    "id": "XD19",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=48 sw；c=56 sw",
-    "access": "W",
-    "dataType": "integer",
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 0,
-          "name": "关"
-        },
-        {
-          "value": 1,
-          "name": "开"
-        }
-      ],
-      "blockers": [
-        "address-not-scalar"
-      ]
-    }
-  },
-  {
-    "id": "XD20",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=4 defend；c=5查询",
-    "access": "W",
-    "dataType": "integer",
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 0,
-          "name": "关"
-        },
-        {
-          "value": 1,
-          "name": "开"
-        }
-      ],
-      "blockers": [
-        "address-not-scalar"
-      ]
-    }
-  },
-  {
-    "id": "XD21",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=33 acc/cutPower/isOvld/isPreventRush等",
-    "access": "W",
-    "dataType": "integer",
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD22",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=92 isCutPower",
-    "access": "W",
-    "dataType": "integer",
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": true,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 0,
-          "name": "恢复"
-        },
-        {
-          "value": 1,
-          "name": "断开"
-        }
-      ],
-      "blockers": []
-    }
-  },
-  {
-    "id": "XD23",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=93 batteryType/isLiftSpeed",
-    "access": "W",
-    "dataType": null,
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD24",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=28/40/84/82/86/102 param.sw；c29为仅开启",
-    "access": "W",
-    "dataType": "integer",
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 0,
-          "name": "开1关"
-        },
-        {
-          "value": 82,
-          "name": "状态依锁型"
-        }
-      ],
-      "blockers": [
-        "address-not-scalar"
-      ]
-    }
-  },
-  {
-    "id": "XD25",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=119 isOvldEnable/isResetPeelEnable/isPreventRushEnable/overWeightThs/overLoadThs",
-    "access": "RW",
-    "dataType": null,
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD26",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=109 resetZeroADC/updateBikeWeight/updateBikeFactor/userWeight",
-    "access": "RW",
-    "dataType": "integer",
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD27",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=32（c31旧值）；c=97 etcSpeedRatio/ovldBikeWeight/ovldBikeFactor等",
-    "access": "RW",
-    "dataType": null,
-    "endian": "JSON",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD28",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=107 isUnbound/mac；c=78 forceLock；c=100 token",
-    "access": "W",
-    "dataType": null,
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD32",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=99 portIdx/hexData/timeOut/baudrate/quitTime",
-    "access": "W",
-    "dataType": null,
-    "endian": null,
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "endian-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD34",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=112 debugCmd/debugPort/hexData/timeout；c=113 stateCmd/timeout",
-    "access": "W",
-    "dataType": null,
-    "endian": null,
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 112,
-          "name": "超时0–10s默认5"
-        },
-        {
-          "value": 113,
-          "name": "默认60s"
-        }
-      ],
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "endian-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "OM12",
-    "protocol": "om",
-    "profileId": "OM",
-    "address": "0x11模式；0x12巡航；0x13启动",
-    "access": "W",
-    "dataType": "u8",
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "OM13",
-    "protocol": "om",
-    "profileId": "OM",
-    "address": "0x15/0x16/0x17 byte[1]",
-    "access": "W",
-    "dataType": "u8",
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "OM14",
-    "protocol": "om",
-    "profileId": "OM",
-    "address": "0x30 油门/刹车/状态",
-    "access": "W",
-    "dataType": null,
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "OM15",
-    "protocol": "om",
-    "profileId": "OM",
-    "address": "0x18尾灯闪烁/0x70油门响应",
-    "access": "W",
-    "dataType": "u8",
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 0,
-          "name": "关"
-        },
-        {
-          "value": 1,
-          "name": "开"
-        }
-      ],
-      "blockers": [
-        "address-not-scalar"
-      ]
-    }
-  },
-  {
-    "id": "OM16",
-    "protocol": "om",
-    "profileId": "OM",
-    "address": "0x25/0x26 sw；0x60解锁/0x61上锁/0x75关电",
-    "access": "W",
-    "dataType": null,
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "OM17",
-    "protocol": "om",
-    "profileId": "OM",
-    "address": "0x54 byte[1]操作；响应操作+状态",
-    "access": "W",
-    "dataType": null,
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 3,
-          "name": "解锁"
-        },
-        {
-          "value": 13,
-          "name": "上锁"
-        },
-        {
-          "value": 23,
-          "name": "读状态"
-        }
-      ],
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar"
-      ]
-    }
-  },
-  {
-    "id": "OM18",
-    "protocol": "om",
-    "profileId": "OM",
-    "address": "0x65 保留byte=0",
-    "access": "W",
-    "dataType": "u8",
-    "endian": "none",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "OM19",
-    "protocol": "om",
-    "profileId": "OM",
-    "address": "0x50/0x51 type/len/data（最大48byte）",
-    "access": "RW",
-    "dataType": null,
-    "endian": null,
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "endian-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "OM20",
-    "protocol": "om",
-    "profileId": "OM",
-    "address": "0x52；0x53 状态/次数/亮时/灭时",
-    "access": "W",
-    "dataType": null,
-    "endian": "LE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "TS07",
-    "protocol": "tb",
-    "profileId": "TB-S",
-    "address": "10 A100数量1；例值0219锁/0019解锁使能/0119禁动力",
-    "access": "W",
-    "dataType": "u16",
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T0901",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "A100.hi bit7–6模式/bit5启动/bit4–2等待",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T0902",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "A100.hi.bit1锁/bit0动力禁用",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
     "id": "T0903",
     "protocol": "tb",
     "profileId": "TB-09",
     "address": "A100.lo",
+    "parsedAddress": null,
     "access": "RW",
     "dataType": "u8",
     "endian": "BE",
@@ -1069,215 +251,7 @@
       "kind": "scalar",
       "enum": null,
       "blockers": [
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T0908",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "A10A.hi使能/lo次数；A10B.hi灭时/lo亮时",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 0,
-          "name": "持续"
-        },
-        {
-          "value": 0,
-          "name": "常亮"
-        }
-      ],
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar"
-      ]
-    }
-  },
-  {
-    "id": "T0909",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "A10C.hi bit7–6锁指令/bit3–0驱动；lo.bit0检测",
-    "access": "W",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T0910",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "A10D.hi / lo",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T0916",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "A315.hi/lo",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T0922",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "B200.lo持续供电；B238×8 byte0 MOS等",
-    "access": "RW",
-    "dataType": null,
-    "endian": null,
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "endian-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T0924",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "A016.hi bit7–6校验/5–4停止/3–0baud",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11001",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A100.hi bit7–6模式/bit5启动/bit4–2等待",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11002",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A100.hi.bit1锁/bit0动力禁用",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
+        "address-not-executable",
         "range-or-enum-not-explicit"
       ]
     }
@@ -1287,6 +261,7 @@
     "protocol": "tb",
     "profileId": "TB-110",
     "address": "A100.lo",
+    "parsedAddress": null,
     "access": "RW",
     "dataType": "u8",
     "endian": "BE",
@@ -1301,165 +276,7 @@
       "kind": "scalar",
       "enum": null,
       "blockers": [
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11008",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A10A.hi使能/lo次数；A10B.hi灭时/lo亮时",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "enum",
-      "enum": [
-        {
-          "value": 0,
-          "name": "持续"
-        },
-        {
-          "value": 0,
-          "name": "常亮"
-        }
-      ],
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar"
-      ]
-    }
-  },
-  {
-    "id": "T11009",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A10C.hi bit7–6锁指令/bit3–0驱动；lo.bit0检测",
-    "access": "W",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11010",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A10D.hi / lo",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11016",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A315.hi/lo",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11022",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "B200.lo持续供电；B238×8 byte0 MOS等",
-    "access": "RW",
-    "dataType": null,
-    "endian": null,
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "endian-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11024",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A016.hi bit7–6校验/5–4停止/3–0baud",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
+        "address-not-executable",
         "range-or-enum-not-explicit"
       ]
     }
@@ -1469,6 +286,7 @@
     "protocol": "tb",
     "profileId": "TB-09",
     "address": "A100.lo",
+    "parsedAddress": null,
     "access": "RW",
     "dataType": "u8",
     "endian": "BE",
@@ -1483,83 +301,7 @@
       "kind": "scalar",
       "enum": null,
       "blockers": [
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11027",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A100.lo默认25；A300.lo默认20",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11031",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A115.hi；A11D×4握手/中控编号BCD",
-    "access": "RW",
-    "dataType": null,
-    "endian": null,
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "endian-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T11033",
-    "protocol": "tb",
-    "profileId": "TB-110",
-    "address": "A116.lo额定V；A117.hi/lo过欠压；A118.hi/lo软欠压/EABS压；A11B.lo母线限流",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
+        "address-not-executable",
         "range-or-enum-not-explicit"
       ]
     }
@@ -1569,110 +311,17 @@
     "protocol": "tb",
     "profileId": "TB-110",
     "address": "B251",
-    "access": "RW",
-    "dataType": "u16",
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IG13",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "001B上电默认1；001C写1响应后重启",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IG14",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "0110 bit15防盗/14刹车/13倒车/12通信故障/11TCS/10缓降/9紧急制动/8防溜/7坡驻/6回收/5负载识别",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IG15",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "0111",
-    "access": "RW",
-    "dataType": "u16",
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": {
-      "min": 0,
-      "max": 1500
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 45649
     },
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": true,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": []
-    }
-  },
-  {
-    "id": "IG16",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "0112/0113",
     "access": "RW",
-    "dataType": null,
+    "dataType": "u16",
     "endian": "BE",
-    "scale": 0.01,
+    "scale": 1,
     "offset": 0,
     "range": null,
-    "risk": "standard",
+    "risk": "high",
     "validationStatus": "needs-hardware-verification",
     "productionEnabled": false,
     "encoding": {
@@ -1680,8 +329,6 @@
       "kind": "scalar",
       "enum": null,
       "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
         "range-or-enum-not-explicit"
       ]
     }
@@ -1691,6 +338,10 @@
     "protocol": "aio",
     "profileId": "IG-G",
     "address": "0114",
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 276
+    },
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -1714,6 +365,10 @@
     "protocol": "aio",
     "profileId": "IG-G",
     "address": "0118",
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 280
+    },
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -1734,261 +389,14 @@
     }
   },
   {
-    "id": "IG19",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "0115/0116/0117/0119/011A",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IG20",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "0205 bit15修复/14出厂反转/13电刹",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IG21",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "0206.hi；lo保留",
-    "access": "RW",
-    "dataType": "u8",
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IG22",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "0207/0208/0209/020A",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 0.1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IG23",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "020B/020C/020D",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IG28",
-    "protocol": "aio",
-    "profileId": "IG-G",
-    "address": "0400×32读原因；0420/0421/0422为kp/ki/kd；0423×29未定义",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IT13",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "001B上电默认1；001C写1响应后重启",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IT14",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "0110 bit15防盗/14刹车/13倒车/12通信故障/11TCS/10缓降/9紧急制动/8防溜/7坡驻/6回收/5负载识别",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IT15",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "0111",
-    "access": "RW",
-    "dataType": "u16",
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": {
-      "min": 0,
-      "max": 1500
-    },
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": true,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": []
-    }
-  },
-  {
-    "id": "IT16",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "0112/0113",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 0.01,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
     "id": "IT17",
     "protocol": "aio",
     "profileId": "IG-T",
     "address": "0114",
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 276
+    },
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -2012,6 +420,10 @@
     "protocol": "aio",
     "profileId": "IG-T",
     "address": "0118",
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 280
+    },
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -2032,261 +444,14 @@
     }
   },
   {
-    "id": "IT19",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "0115/0116/0117/0119/011A",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IT20",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "0205 bit15修复/14出厂反转/13电刹",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IT21",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "0206.hi；lo保留",
-    "access": "RW",
-    "dataType": "u8",
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IT22",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "0207/0208/0209/020A",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 0.1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IT23",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "020B/020C/020D",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IT28",
-    "protocol": "aio",
-    "profileId": "IG-T",
-    "address": "0400×32读原因；0420/0421/0422为kp/ki/kd；0423×29未定义",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IH13",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "001B上电默认1；001C写1响应后重启",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IH14",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "0110 bit15防盗/14刹车/13倒车/12通信故障/11TCS/10缓降/9紧急制动/8防溜/7坡驻/6回收/5负载识别",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IH15",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "0111",
-    "access": "RW",
-    "dataType": "u16",
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": {
-      "min": 0,
-      "max": 1500
-    },
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": true,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": []
-    }
-  },
-  {
-    "id": "IH16",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "0112/0113",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 0.01,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
     "id": "IH17",
     "protocol": "aio",
     "profileId": "IG-H",
     "address": "0114",
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 276
+    },
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -2310,6 +475,10 @@
     "protocol": "aio",
     "profileId": "IG-H",
     "address": "0118",
+    "parsedAddress": {
+      "kind": "modbus-register",
+      "register": 280
+    },
     "access": "RW",
     "dataType": "u16",
     "endian": "BE",
@@ -2327,158 +496,6 @@
       "kind": "scalar",
       "enum": null,
       "blockers": []
-    }
-  },
-  {
-    "id": "IH19",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "0115/0116/0117/0119/011A",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IH20",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "0205 bit15修复/14出厂反转/13电刹",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IH21",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "0206.hi；lo保留",
-    "access": "RW",
-    "dataType": "u8",
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IH22",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "0207/0208/0209/020A",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": 0.1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IH23",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "020B/020C/020D",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "IH28",
-    "protocol": "aio",
-    "profileId": "IG-H",
-    "address": "0400×32读原因；0420/0421/0422为kp/ki/kd；0423×29未定义",
-    "access": "RW",
-    "dataType": null,
-    "endian": "BE",
-    "scale": null,
-    "offset": 0,
-    "range": null,
-    "risk": "high",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-scalar",
-        "data-type-not-scalar",
-        "scale-not-explicit",
-        "range-or-enum-not-explicit"
-      ]
     }
   }
 ]

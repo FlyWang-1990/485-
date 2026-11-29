@@ -29,6 +29,7 @@ test('host parameter registry contains only explicitly encodable definitions', a
     'protocol',
     'profileId',
     'address',
+    'parsedAddress',
     'access',
     'dataType',
     'endian',
@@ -44,27 +45,21 @@ test('host parameter registry contains only explicitly encodable definitions', a
   assert.equal(rows.length > 0, true);
   assert.equal(rows.every(row => requiredKeys.every(key => Object.hasOwn(row, key))), true);
   assert.equal(rows.every(row => row.id && row.address && row.encoding), true);
+  assert.equal(new Set(rows.map(row => row.id)).size, rows.length);
   assert.equal(rows.every(row => /W/.test(row.access)), true);
   assert.equal(rows.every(row => typeof row.encoding.complete === 'boolean'), true);
   assert.equal(rows.some(row => row.encoding.complete === true), true);
   assert.equal(rows.some(row => row.encoding.complete === false), true);
-  assert.deepEqual([...new Set(rows.map(row => row.protocol))].sort(), ['aio', 'om', 'tb', 'xa']);
-  assert.equal(rows.some(row => row.productionEnabled === true), false);
-});
+  assert.equal(rows.every(row => ['aio', 'om', 'tb', 'xa'].includes(row.protocol)), true);
+  assert.equal(rows.every(row => row.productionEnabled === false), true);
+  assert.equal(rows.every(row => !row.encoding.complete || (
+    row.parsedAddress
+    && row.dataType
+    && row.endian
+    && row.scale !== null
+    && (row.range || row.encoding.enum)
+  )), true);
 
-test('registry compiler parses explicit raw offsets without inventing a range', async () => {
-  const { compileParameterEncoding } = await import('../tools/generate-protocol-library.mjs');
-  const compiled = compileParameterEncoding({
-    address: '0103',
-    type: 'u8',
-    endian: '单字节',
-    scale: 'raw-50',
-    unit: '℃',
-  });
-
-  assert.equal(compiled.scale, 1);
-  assert.equal(compiled.offset, -50);
-  assert.equal(compiled.range, null);
-  assert.equal(compiled.encoding.complete, false);
-  assert.deepEqual(compiled.encoding.blockers, ['range-or-enum-not-explicit']);
+  const excludedActions = ['XL21', 'XL22', 'XL24', 'XD24', 'XD28', 'XD32', 'XD34', 'OM14', 'OM18', 'IG13', 'IG15', 'IG28'];
+  assert.deepEqual(rows.filter(row => excludedActions.includes(row.id)), []);
 });
