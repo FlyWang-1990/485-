@@ -10,6 +10,9 @@
   let selectedFrame = null;
   let followLatestFrame = true;
   let pollTimer = null;
+  let pollInFlight = null;
+  let serialOperationEpoch = 0;
+  let activeConnection = null;
   let frameDirection = 'all';
   const createProtocolStream = protocol => protocol === 'xa' ? new globalThis.LinkbusXiaoanStream() : new globalThis.LinkbusModbusStream(40);
   let stream = createProtocolStream('xa');
@@ -143,16 +146,38 @@
     deviceState = globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol());
   }
 
+  function normalizePort(value) {
+    return String(value || '').trim().toUpperCase();
+  }
+
+  function connectionIdentity(snapshot) {
+    if (snapshot?.connected !== true) return null;
+    const port = normalizePort(snapshot.port || snapshot.requestedPort);
+    const connectedAt = Number(snapshot.connectedAt);
+    return port && Number.isFinite(connectedAt) && connectedAt > 0 ? { port, connectedAt } : null;
+  }
+
+  function sameConnection(left, right) {
+    return left === right || Boolean(left && right && left.port === right.port && left.connectedAt === right.connectedAt);
+  }
+
+  function invalidateSerialOperations() {
+    serialOperationEpoch += 1;
+    return serialOperationEpoch;
+  }
+
   function transitionSerialState(snapshot) {
     const runtime = globalThis.LinkbusRuntime.getState();
-    const connected = snapshot?.connected === true;
-    if (connected === runtime.connected) return false;
+    const nextConnection = connectionIdentity(snapshot);
+    if (sameConnection(activeConnection, nextConnection)) return false;
     resetRealSession();
-    if (connected) {
+    if (activeConnection || runtime.connected) globalThis.LinkbusRuntime.transition({ type: 'serial-disconnected' });
+    activeConnection = null;
+    if (nextConnection) {
       globalThis.LinkbusRuntime.transition({
         type: 'serial-connected',
-        port: snapshot.port || snapshot.requestedPort || '',
-        connectedAt: snapshot.connectedAt || Date.now(),
+        port: nextConnection.port,
+        connectedAt: nextConnection.connectedAt,
         serial: {
           baud: Number($('baud').value),
           dataBits: Number($('dataBits').value),
@@ -160,8 +185,7 @@
           parity: $('parity').value,
         },
       });
-    } else {
-      globalThis.LinkbusRuntime.transition({ type: 'serial-disconnected' });
+      activeConnection = nextConnection;
     }
     return true;
   }
@@ -169,7 +193,17 @@
   function transitionDetectedProfile(profile) {
     if (!profile || profile === globalThis.LinkbusRuntime.getState().detectedProfile) return;
     clearLocalDeviceFrames();
+    deviceState = globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol());
     globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile });
+  }
+
+  function itemMatchesActiveConnection(item) {
+    if (!activeConnection || state.connected !== true) return false;
+    const itemPort = normalizePort(item?.port);
+    const timestamp = Number(item?.ts);
+    return (!itemPort || itemPort === activeConnection.port)
+      && Number.isFinite(timestamp)
+      && timestamp >= activeConnection.connectedAt;
   }
 
   function recordDeviceFrame(frame) {
@@ -241,11 +275,11 @@
     const matchedRequest = isRequest ? null : matchModbusRequest(result.bytes, timestamp);
     const parsed = isRequest ? globalThis.LinkbusFrameParser.parseLiveRequest(currentProtocol(), deviceState.detectedProfile, result.bytes) : globalThis.LinkbusFrameParser.parseLiveResponse(currentProtocol(), deviceState.detectedProfile, result.bytes, matchedRequest);
     if (request) rememberModbusRequest(request, timestamp);
-    if (parsed.checksum === 'valid' && parsed.rows?.some(row => row.semantic)) deviceState = globalThis.LinkbusLiveDeviceState.mergeParsedFrame(deviceState, parsed, timestamp);
     if (parsed.detectedProfile) {
-      transitionDetectedProfile(deviceState.detectedProfile || parsed.detectedProfile);
+      transitionDetectedProfile(parsed.detectedProfile);
       refreshProfiles();
     }
+    if (parsed.checksum === 'valid' && parsed.rows?.some(row => row.semantic)) deviceState = globalThis.LinkbusLiveDeviceState.mergeParsedFrame(deviceState, parsed, timestamp);
     const role = result.bytes[0]?.toString(16).padStart(2, '0').toUpperCase();
     if (role && [...$('deviceConfig').options].some(option => option.value === role)) { $('deviceConfig').value = role; $('modbusSlave').value = role; }
     const checksum = result.checksum === 'valid' ? 'CRC 通过' : result.checksum === 'invalid' ? 'CRC 错误' : '长度/功能码待确认';
@@ -263,8 +297,8 @@
 
   function handleXiaoanFrame(result, timestamp, port) {
     const parsed = globalThis.LinkbusFrameParser.parseXiaoanFrame(Uint8Array.from(result.bytes));
+    transitionDetectedProfile(parsed.detectedProfile);
     if (parsed.checksum === 'valid') deviceState = globalThis.LinkbusLiveDeviceState.mergeParsedFrame(deviceState, parsed, timestamp);
-    transitionDetectedProfile(deviceState.detectedProfile || parsed.detectedProfile);
     refreshProfiles();
     const frame = recordDeviceFrame({ ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: 'RX', hex: result.hex, label: `小安实时完整帧 · ${port}`, source: 'device', frameType: 'parsed', checksum: parsed.checksum === 'valid' ? 'SUM 通过' : 'SUM 错误', profile: deviceState.detectedProfile, rows: parsed.rows, notice: parsed.notice });
     if (!frame) return;
@@ -332,15 +366,16 @@
       return showMessage('请选择串口', '先点“刷新”，选择 Windows 当前实际枚举到的 COM 端口。若列表为空，请检查 USB-RS485 转换器、驱动和设备管理器。');
     }
     const config = { port: $('serialPort').value, baud: Number($('baud').value), dataBits: Number($('dataBits').value), stopBits: $('stopBits').value, parity: $('parity').value, flow: '无' };
+    const operationEpoch = invalidateSerialOperations();
     try {
-      state = await api('/api/serial/connect', 'POST', config);
+      const snapshot = await api('/api/serial/connect', 'POST', config);
+      if (operationEpoch !== serialOperationEpoch) return;
+      state = snapshot;
       state.error = state.error || (state.connected ? '' : '正在打开串口；等待宿主确认连接状态。');
-      if (!transitionSerialState(state)) {
-        resetRealSession();
-        globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' });
-      }
+      transitionSerialState(state);
       renderStatus(); renderFrames(); renderSelectedFrame();
     } catch (error) {
+      if (operationEpoch !== serialOperationEpoch) return;
       state = { ...state, connected: false, error: error.message };
       transitionSerialState(state);
       renderStatus();
@@ -349,8 +384,16 @@
 
   async function disconnect() {
     if (!hostAvailable()) { state = { ...state, connected: false, state: 'offline', error: '浏览器页面不持有串口，请使用桌面版。' }; return renderStatus(); }
-    try { state = await api('/api/serial/disconnect', 'POST', {}); }
-    catch (error) { state = { ...state, connected: false, error: error.message }; }
+    const operationEpoch = invalidateSerialOperations();
+    try {
+      const snapshot = await api('/api/serial/disconnect', 'POST', {});
+      if (operationEpoch !== serialOperationEpoch) return;
+      state = snapshot;
+    }
+    catch (error) {
+      if (operationEpoch !== serialOperationEpoch) return;
+      state = { ...state, connected: false, error: error.message };
+    }
     state = { ...state, connected: false };
     transitionSerialState(state);
     renderStatus();
@@ -358,32 +401,43 @@
 
   async function pollStatus() {
     if (!hostAvailable()) return;
-    try {
-      const snapshot = await api(`/api/serial/status?sinceRx=${rxCursor}&sinceEvent=${eventCursor}`);
-      state = snapshot;
-      transitionSerialState(snapshot);
-      updatePorts(snapshot.ports);
-      for (const item of snapshot.rx || []) {
-        rxCursor = Math.max(rxCursor, item.seq);
-        if (paused) continue;
-        if (state.connected !== true) continue;
-        const bytes = item.hex.trim().split(/\s+/).map(value => Number.parseInt(value, 16)).filter(Number.isFinite);
-        if (currentProtocol() === 'xa') {
-          const results = stream.push(bytes, item.ts);
-          for (const result of results) handleXiaoanFrame(result, item.ts, item.port);
-        } else if (['tb', 'aio'].includes(currentProtocol())) {
-          const results = stream.push(bytes, item.ts);
-          for (const result of results) result.kind === 'residual' ? handleUnverifiedBlock(result.bytes, item.ts, item.port) : handleCompleteFrame(result, item.ts, item.port);
-        } else handleUnverifiedBlock(bytes, item.ts, item.port);
+    if (pollInFlight) return pollInFlight;
+    const operationEpoch = serialOperationEpoch;
+    const request = (async () => {
+      try {
+        const snapshot = await api(`/api/serial/status?sinceRx=${rxCursor}&sinceEvent=${eventCursor}`);
+        if (operationEpoch !== serialOperationEpoch) return;
+        state = snapshot;
+        transitionSerialState(snapshot);
+        updatePorts(snapshot.ports);
+        for (const item of snapshot.rx || []) {
+          const sequence = Number(item.seq);
+          if (!Number.isFinite(sequence) || sequence <= rxCursor) continue;
+          rxCursor = sequence;
+          if (paused) continue;
+          if (!itemMatchesActiveConnection(item)) continue;
+          const bytes = item.hex.trim().split(/\s+/).map(value => Number.parseInt(value, 16)).filter(Number.isFinite);
+          if (currentProtocol() === 'xa') {
+            const results = stream.push(bytes, item.ts);
+            for (const result of results) handleXiaoanFrame(result, item.ts, item.port);
+          } else if (['tb', 'aio'].includes(currentProtocol())) {
+            const results = stream.push(bytes, item.ts);
+            for (const result of results) result.kind === 'residual' ? handleUnverifiedBlock(result.bytes, item.ts, item.port) : handleCompleteFrame(result, item.ts, item.port);
+          } else handleUnverifiedBlock(bytes, item.ts, item.port);
+        }
+        for (const item of snapshot.events || []) eventCursor = Math.max(eventCursor, item.seq);
+        renderStatus();
+        if ((snapshot.rx || []).length && !paused) { renderFrames(); if (selectedFrame) renderSelectedFrame(); }
+      } catch (error) {
+        if (operationEpoch !== serialOperationEpoch) return;
+        state = { ...state, connected: false, error: error.message };
+        transitionSerialState(state);
+        renderStatus();
       }
-      for (const item of snapshot.events || []) eventCursor = Math.max(eventCursor, item.seq);
-      renderStatus();
-      if ((snapshot.rx || []).length && !paused) { renderFrames(); if (selectedFrame) renderSelectedFrame(); }
-    } catch (error) {
-      state = { ...state, connected: false, error: error.message };
-      transitionSerialState(state);
-      renderStatus();
-    }
+    })();
+    pollInFlight = request;
+    try { return await request; }
+    finally { if (pollInFlight === request) pollInFlight = null; }
   }
 
   function showMessage(title, text) {
@@ -526,7 +580,7 @@
     if (name === 'export-jsonl') return exportJsonl();
     if (name === 'generate-report') return exportReportHtml();
     if (name === 'session-save') return exportSession();
-    if (name === 'session-new') { if (frames.length && !confirm('新建会话将清空当前内存会话记录，请先导出保存。继续？')) return; frames.length = 0; selectedFrame = null; sessionStarted = new Date().toISOString(); rxCursor = 0; eventCursor = 0; globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' }); renderFrames(); renderSelectedFrame(); return; }
+    if (name === 'session-new') { if (frames.length && !confirm('新建会话将清空当前内存会话记录，请先导出保存。继续？')) return; frames.length = 0; selectedFrame = null; sessionStarted = new Date().toISOString(); globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' }); renderFrames(); renderSelectedFrame(); return; }
     if (name === 'session-open') return $('sessionFileInput').click();
     if (name === 'import-frame') return importDialog();
     if (name === 'clear-frames') { frames.forEach(frame => frame.hidden = true); selectedFrame = null; globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' }); renderFrames(); renderSelectedFrame(); return; }

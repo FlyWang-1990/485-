@@ -5,6 +5,36 @@ import { chromium } from 'file:///C:/Program Files/WindowsApps/OpenAI.CodexPrima
 
 const appUrl = new URL('../index.html', import.meta.url).href;
 
+const serialSnapshot = (overrides = {}) => ({
+  state: 'offline', connected: false, busState: 'idle', connectedAt: 0, enabled: true,
+  port: '', requestedPort: 'COM8', error: '', ports: [{ device: 'COM8', description: 'Test Port' }],
+  rx: [], events: [], ...overrides,
+});
+
+async function openMockedSerialHost(page, handleApi) {
+  await page.addInitScript(() => {
+    localStorage.clear();
+    const nativeSetInterval = globalThis.setInterval.bind(globalThis);
+    globalThis.setInterval = (callback, delay, ...args) => {
+      if (delay === 400) { globalThis.__runHardwarePoll = callback; return 400; }
+      return nativeSetInterval(callback, delay, ...args);
+    };
+  });
+  await page.route('https://app.local/**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/api/')) return handleApi(route, url);
+    const pathname = url.pathname === '/' ? '/index.html' : url.pathname;
+    const body = await readFile(new URL(`..${pathname}`, import.meta.url));
+    const contentType = pathname.endsWith('.html') ? 'text/html; charset=utf-8'
+      : pathname.endsWith('.css') ? 'text/css; charset=utf-8'
+        : pathname.endsWith('.js') ? 'text/javascript; charset=utf-8'
+          : 'application/octet-stream';
+    await route.fulfill({ status: 200, contentType, body });
+  });
+  await page.goto('https://app.local/index.html');
+  await page.waitForFunction(() => typeof globalThis.__runHardwarePoll === 'function');
+}
+
 test('index.html can render when opened directly from the file system', async () => {
   const browser = await chromium.launch({
     executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -284,6 +314,132 @@ test('runtime transitions reject late serial frames and clear identity after dis
     assert.equal(result.state.device, null);
     assert.equal(result.state.deviceIdentity, null);
     assert.equal(result.state.connected, false);
+  } finally { await browser.close(); }
+});
+
+test('hardware polling rotates generation on connected identity changes and rejects old or wrong-port RX', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    const statuses = [
+      serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000 }),
+      serialSnapshot({ state: 'connected', connected: true, port: 'COM9', requestedPort: 'COM9', connectedAt: 2000, ports: [{ device: 'COM9' }], rx: [
+        { seq: 1, ts: 1500, port: 'COM9', hex: '01 02 03' },
+        { seq: 2, ts: 2100, port: 'COM8', hex: '04 05 06' },
+        { seq: 3, ts: 2200, port: 'COM9', hex: '07 08 09' },
+      ] }),
+    ];
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: statuses.shift() || statuses.at(-1) || serialSnapshot({ state: 'connected', connected: true, port: 'COM9', requestedPort: 'COM9', connectedAt: 2000 }) });
+      return route.fulfill({ json: serialSnapshot() });
+    });
+    await page.selectOption('#protocol', 'om');
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    const firstGeneration = await page.evaluate(() => globalThis.LinkbusRuntime.getState().connectionGeneration);
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
+    assert.equal(result.connectionGeneration, firstGeneration + 2);
+    assert.equal(result.serial.port, 'COM9');
+    assert.equal(result.serial.connectedAt, 2000);
+    assert.deepEqual(result.frames.map(frame => frame.hex), ['07 08 09']);
+  } finally { await browser.close(); }
+});
+
+test('stale poll response cannot reassert a connection after explicit disconnect', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    let releaseStale;
+    let statusCalls = 0;
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000 }) });
+      if (url.pathname === '/api/serial/status') {
+        statusCalls += 1;
+        if (statusCalls === 1) return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000 }) });
+        await new Promise(resolve => { releaseStale = resolve; });
+        return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000, rx: [{ seq: 9, ts: 1100, port: 'COM8', hex: '01 02 03' }] }) });
+      }
+      if (url.pathname === '/api/serial/disconnect') return route.fulfill({ json: serialSnapshot() });
+      return route.fulfill({ json: serialSnapshot() });
+    });
+    await page.selectOption('#protocol', 'om');
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    const pending = page.evaluate(() => globalThis.__runHardwarePoll());
+    while (!releaseStale) await new Promise(resolve => setTimeout(resolve, 5));
+    const coalesced = page.evaluate(() => globalThis.__runHardwarePoll());
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(statusCalls, 2);
+    await page.getByRole('button', { name: '断开设备' }).click();
+    releaseStale();
+    await Promise.all([pending, coalesced]);
+    const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
+    assert.equal(result.connected, false);
+    assert.deepEqual(result.frames, []);
+  } finally { await browser.close(); }
+});
+
+test('profile changes keep only triggering-frame state on the production capture path', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    const xaFrame = payload => {
+      const body = [0x10, 0x11, payload.length, ...payload];
+      const checksum = body.reduce((sum, value) => (sum + value) & 0xFF, 0);
+      return [0xAA, 0x55, ...body, checksum].map(value => value.toString(16).padStart(2, '0')).join(' ');
+    };
+    const snapshot = serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000, rx: [
+      { seq: 1, ts: 1100, port: 'COM8', hex: xaFrame([1]) },
+      { seq: 2, ts: 1200, port: 'COM8', hex: xaFrame([2]) },
+    ] });
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: snapshot });
+      return route.fulfill({ json: serialSnapshot() });
+    });
+    await page.evaluate(() => {
+      let call = 0;
+      globalThis.LinkbusFrameParser.parseXiaoanFrame = () => {
+        call += 1;
+        return call === 1
+          ? { checksum: 'valid', protocol: 'xa', detectedProfile: 'XA-U', rows: [{ register: 'old', semantic: 'manufacturer', value: 'OLD' }] }
+          : { checksum: 'valid', protocol: 'xa', detectedProfile: 'XA-L', rows: [{ register: 'new', semantic: 'model', value: 'NEW' }] };
+      };
+    });
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
+    assert.equal(result.detectedProfile, 'XA-L');
+    assert.equal(result.deviceState.values.manufacturer, undefined);
+    assert.equal(result.deviceState.values.model.value, 'NEW');
+    assert.deepEqual(Object.keys(result.deviceState.registers), ['new']);
+  } finally { await browser.close(); }
+});
+
+test('connect completion for the same identity cannot erase a frame accepted by polling', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    let releaseConnect;
+    const connected = serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000, rx: [{ seq: 1, ts: 1100, port: 'COM8', hex: '01 02 03' }] });
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      if (url.pathname === '/api/serial/connect') {
+        await new Promise(resolve => { releaseConnect = resolve; });
+        return route.fulfill({ json: connected });
+      }
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: connected });
+      return route.fulfill({ json: serialSnapshot() });
+    });
+    await page.selectOption('#protocol', 'om');
+    await page.selectOption('#serialPort', 'COM8');
+    const connecting = page.evaluate(() => document.querySelector('[data-command="connect"]').click());
+    await page.waitForTimeout(20);
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    assert.equal(await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.length), 1);
+    releaseConnect();
+    await connecting;
+    await page.waitForTimeout(20);
+    assert.equal(await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.length), 1);
   } finally { await browser.close(); }
 });
 
