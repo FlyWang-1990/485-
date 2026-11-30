@@ -71,11 +71,21 @@
     if (runtimeContextKey && runtimeContextKey !== contextKey) resetWorkspaceContext();
     runtimeContextKey = contextKey;
     syncProtocolSelectors(family);
-    refreshProfiles(runtime);
-    renderDebug(runtime);
-    renderService(runtime);
-    renderOperations();
-    for (const name of dockStates.keys()) renderPageFrameDock(name, runtime);
+    renderVisibleWorkspace(runtime);
+  }
+
+  function renderVisibleWorkspace(runtime = runtimeSession()) {
+    if (!$('debugView').hidden) {
+      refreshProfiles(runtime);
+      renderDebug(runtime);
+      renderOperations();
+    }
+    if (!$('serviceView').hidden) {
+      renderService(runtime);
+      renderPageFrameDock('service', runtime);
+    }
+    if (!$('protocolLibrary').hidden) renderPageFrameDock('library', runtime);
+    if (!$('placeholderView').hidden) renderPageFrameDock('report', runtime);
   }
 
   function setView(view) {
@@ -85,7 +95,7 @@
     $('serviceView').hidden = view !== 'service';
     $('placeholderView').hidden = view !== 'report';
     document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-    if (view === 'debug') { renderDebug(); renderOperations(); }
+    if (view === 'debug') { refreshProfiles(); renderDebug(); renderOperations(); }
     if (view === 'service') { renderService(); renderPageFrameDock('service'); }
     if (view === 'library') renderPageFrameDock('library');
     if (view === 'report') renderPageFrameDock('report');
@@ -637,11 +647,7 @@
     syncProtocolSelectors(family);
     selected = 1;
     write('linkbus.protocolFamily', family);
-    refreshProfiles();
-    renderDebug();
-    renderService();
-    renderOperations();
-    for (const name of dockStates.keys()) renderPageFrameDock(name);
+    renderVisibleWorkspace();
   }
 
   function exportDiagnosis() {

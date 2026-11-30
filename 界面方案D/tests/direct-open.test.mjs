@@ -689,7 +689,63 @@ test('frame stream hides description column and renders direction groups', async
   assert.match(source, /frame-group/);
   assert.match(source, /parse-group/);
   assert.doesNotMatch(source, /latestFault\.scrollIntoView/);
-  assert.match(source, /frameList'\)\.scrollTop\s*=\s*\$\('frameList'\)\.scrollHeight/);
+  assert.match(source, /list\.scrollTop\s*=\s*list\.scrollHeight/);
+});
+
+test('one serial poll batches many received blocks into one live DOM render', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+      globalThis.__liveRenderWrites = { frameList: 0, parseRows: 0, debugFrames: 0, serviceValues: 0, serviceFrameDock: 0, libraryFrameDock: 0, reportFrameDock: 0 };
+      Object.defineProperty(Element.prototype, 'innerHTML', {
+        configurable: descriptor.configurable,
+        enumerable: descriptor.enumerable,
+        get: descriptor.get,
+        set(value) {
+          if (Object.hasOwn(globalThis.__liveRenderWrites, this.id)) globalThis.__liveRenderWrites[this.id] += 1;
+          return descriptor.set.call(this, value);
+        },
+      });
+    });
+    const rx = Array.from({ length: 20 }, (_, index) => ({ seq: index + 1, ts: 1100 + index, port: 'COM8', hex: '01 02 03' }));
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000, rx }) });
+      return route.fulfill({ json: serialSnapshot() });
+    });
+    await page.selectOption('#protocol', 'om');
+    await page.evaluate(() => { globalThis.__liveRenderWrites = { frameList: 0, parseRows: 0, debugFrames: 0, serviceValues: 0, serviceFrameDock: 0, libraryFrameDock: 0, reportFrameDock: 0 }; });
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    assert.deepEqual(await page.evaluate(() => globalThis.__liveRenderWrites), { frameList: 1, parseRows: 1, debugFrames: 0, serviceValues: 0, serviceFrameDock: 0, libraryFrameDock: 0, reportFrameDock: 0 });
+    assert.equal(await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.length), 20);
+  } finally { await browser.close(); }
+});
+
+test('large sessions retain all frames but window the live DOM', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(appUrl);
+    await page.selectOption('#protocol', 'tb');
+    const frames = Array.from({ length: 260 }, (_, index) => ({
+      ts: 1000 + index,
+      time: `12:00:${String(index % 60).padStart(2, '0')}`,
+      dir: index % 2 ? 'RX' : 'TX',
+      hex: `04 03 02 ${String(index % 256).padStart(2, '0')} 00 00 00`,
+      source: 'import', protocol: 'tb', checksum: 'CRC 通过',
+      rows: [{ register: `0xA${String(index).padStart(3, '0')}`, bytes: `A${String(index).padStart(3, '0')}`, type: 'Uint16', unit: '~', field: `字段${index}`, value: String(index), status: '正常', note: '性能回归数据' }],
+    }));
+    await page.locator('#sessionFileInput').setInputFiles({
+      name: 'large-session.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ format: 'LINKBUS-SESSION-1', frames })),
+    });
+    await page.waitForFunction(() => globalThis.LinkbusRuntime.getState().frames.length === 260);
+    assert.equal(await page.locator('#frameList .frame').count(), 240);
+    assert.equal(await page.locator('#parseRows .parse-group').count(), 30);
+    assert.equal(await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.length), 260);
+  } finally { await browser.close(); }
 });
 
 test('live parser has no duplicate accumulated identity summary', async () => {
@@ -801,6 +857,10 @@ test('imported real TB request and response renders seven columns with expanded 
     assert.equal(await parser.locator('.parse-row').first().locator(':scope > *').count(), 7);
     assert.equal(await parser.locator('.tone-enabled').count() > 0, true);
     assert.match(await parser.locator('.parse-raw-line').innerText(), /04 03 02 A3 00 0C B4/);
+    assert.equal(await parser.locator('.parse-group.direction-rx').count(), 1);
+    assert.equal(await parser.locator('.parse-register-row').count() > 0, true);
+    assert.equal(await parser.locator('.parse-bit-row').count() > 0, true);
+    assert.equal(await parser.locator('.parse-summary-row').count(), 1);
   } finally { await browser.close(); }
 });
 

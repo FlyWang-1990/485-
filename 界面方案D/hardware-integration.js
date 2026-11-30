@@ -14,6 +14,8 @@
   let serialOperationEpoch = 0;
   let activeConnection = null;
   let frameDirection = 'all';
+  const FRAME_RENDER_LIMIT = 240;
+  const PARSER_RENDER_LIMIT = 30;
   const createProtocolStream = protocol => protocol === 'xa' ? new globalThis.LinkbusXiaoanStream() : new globalThis.LinkbusModbusStream(40);
   let stream = createProtocolStream('xa');
   const modbusRequests = globalThis.LinkbusLiveUiModel.createModbusRequestTracker();
@@ -55,28 +57,30 @@
   function renderFrames() {
     const runtime = runtimeSession();
     const sessionFrames = runtimeFrames();
-    const visible = sessionFrames.filter(frame => !frame.hidden && (frame.source === 'device' || frame.source === 'import') && (frameDirection === 'all' || frame.dir === frameDirection));
+    const list = $('frameList');
+    const previousScrollTop = list.scrollTop;
+    const visible = sessionFrames
+      .map((frame, index) => ({ frame, index }))
+      .filter(({ frame }) => !frame.hidden && (frame.source === 'device' || frame.source === 'import') && (frameDirection === 'all' || frame.dir === frameDirection))
+      .slice(-FRAME_RENDER_LIMIT);
     const faultCatalog = globalThis.LinkbusFaultUiModel.buildFaultCatalog(globalThis.LinkbusProtocolLibraryEntries || [], currentProtocol(), runtime.detectedProfile || '');
-    const groups = [['TX', visible.filter(frame => frame.dir === 'TX')], ['RX', visible.filter(frame => frame.dir === 'RX')]];
-    $('frameList').innerHTML = groups.filter(([, rows]) => rows.length).map(([direction, rows]) => `<section class="frame-group"><h3>${direction === 'RX' ? '接收 RX' : '发送 TX'}<small>${rows.length} 条</small></h3>${rows.map(frame => { const fault = globalThis.LinkbusFaultUiModel.frameHasActiveFault(frame, faultCatalog); return `<button class="frame ${selectedFrame === frame ? 'selected' : ''} ${fault ? 'fault-frame-active' : ''}" data-frame-key="${visible.indexOf(frame)}" ${fault ? 'data-fault-frame="true"' : ''}><time>${escapeHtml(frame.time)}</time><b class="${frame.dir.toLowerCase()}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code>${frame.source === 'import' ? `<small class="frame-source">文件导入报文</small>` : ''}</button>`; }).join('')}</section>`).join('') || '<p class="empty">设备未连接，请连接设备</p>';
-    $('frameList').querySelectorAll('[data-frame-key]').forEach(button => button.addEventListener('click', () => {
-      selectedFrame = visible[Number(button.dataset.frameKey)];
-      renderFrames();
-      renderSelectedFrame();
-    }));
-    $('frameList').querySelectorAll('.frame').forEach(button => button.addEventListener('dblclick', () => {
-      button.classList.toggle('expanded');
-    }));
-    const tx = sessionFrames.filter(frame => frame.source === 'device' && frame.dir === 'TX').length;
-    const rx = sessionFrames.filter(frame => frame.source === 'device' && frame.dir === 'RX').length;
-    $('frameList').closest('.panel').querySelector('footer').innerHTML = `<span><b class="${runtime.connected ? 'green-dot' : 'session-offline-dot'}"></b><span id="communicationState">${runtime.connected ? state.busState === 'active' ? '已连接 · 总线有数据' : '已连接 · 总线静默监听' : '串口未连接'}</span></span><span>设备 TX ${tx}</span><span>设备 RX ${rx}</span><span>导入 ${sessionFrames.filter(frame => frame.source === 'import').length}</span>`;
+    const groups = [['TX', visible.filter(({ frame }) => frame.dir === 'TX')], ['RX', visible.filter(({ frame }) => frame.dir === 'RX')]];
+    list.innerHTML = groups.filter(([, rows]) => rows.length).map(([direction, rows]) => `<section class="frame-group direction-${direction.toLowerCase()}"><h3>${direction === 'RX' ? '接收 RX' : '发送 TX'}<small>显示最近 ${rows.length} 条</small></h3>${rows.map(({ frame, index }) => { const fault = globalThis.LinkbusFaultUiModel.frameHasActiveFault(frame, faultCatalog); return `<button class="frame ${selectedFrame === frame ? 'selected' : ''} ${fault ? 'fault-frame-active' : ''}" data-frame-index="${index}" ${fault ? 'data-fault-frame="true"' : ''}><time>${escapeHtml(frame.time)}</time><b class="${frame.dir.toLowerCase()}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code>${frame.source === 'import' ? `<small class="frame-source">文件导入报文</small>` : ''}</button>`; }).join('')}</section>`).join('') || '<p class="empty">设备未连接，请连接设备</p>';
+    const counts = sessionFrames.reduce((result, frame) => {
+      if (frame.source === 'device' && frame.dir === 'TX') result.tx += 1;
+      else if (frame.source === 'device' && frame.dir === 'RX') result.rx += 1;
+      else if (frame.source === 'import') result.imported += 1;
+      return result;
+    }, { tx: 0, rx: 0, imported: 0 });
+    list.closest('.panel').querySelector('footer').innerHTML = `<span><b class="${runtime.connected ? 'green-dot' : 'session-offline-dot'}"></b><span id="communicationState">${runtime.connected ? state.busState === 'active' ? '已连接 · 总线有数据' : '已连接 · 总线静默监听' : '串口未连接'}</span></span><span>设备 TX ${counts.tx}</span><span>设备 RX ${counts.rx}</span><span>导入 ${counts.imported}</span>`;
     if (followLatestFrame) requestAnimationFrame(() => {
-      $('frameList').scrollTop = $('frameList').scrollHeight;
+      list.scrollTop = list.scrollHeight;
     });
+    else list.scrollTop = previousScrollTop;
   }
   function renderSelectedFrame() {
     const parserDirection = $('parserDirection').value;
-    const visible = globalThis.LinkbusLiveUiModel.recentParsedFrames(runtimeFrames(), currentProtocol(), parserDirection, 80);
+    const visible = globalThis.LinkbusLiveUiModel.recentParsedFrames(runtimeFrames(), currentProtocol(), parserDirection, PARSER_RENDER_LIMIT);
     if (!visible.length) {
       $('parseRows').innerHTML = '<p class="empty">当前筛选条件下没有可解析报文。</p>';
       $('parseBasis').textContent = `${protocols[currentProtocol()].detail} · 当前协议库`;
@@ -91,9 +95,12 @@
       const groupTitle = [title, meta.deviceAddress && `设备${meta.deviceAddress}`, meta.functionCode && `功能码${meta.functionCode}`, meta.startAddress && meta.startAddress !== '0x0000' && `起始${meta.startAddress}`, meta.registerCount ? `${meta.registerCount}项` : ''].filter(Boolean).join(' · ');
       const body = rows.length ? rows.map(row => {
         const parsedValue = row.type === 'Bit' && row.rawValue !== undefined ? row.rawValue : row.value;
-        return `<div class="parse-row tone-${escapeHtml(row.tone || 'normal')}"><code>${escapeHtml(row.bytes || row.register || '—')}</code><span>${escapeHtml(row.type || '—')}</span><span>${escapeHtml(row.unit || '~')}</span><span>${escapeHtml(row.field || row.register || '—')}</span><b>${escapeHtml(parsedValue ?? '—')}</b><strong>${escapeHtml(row.status || '—')}</strong><small>${escapeHtml(row.description || row.note || '—')}</small></div>`;
+        const rowKind = row.type === 'Bit' ? 'parse-bit-row' : row.type === '综合状态' ? 'parse-summary-row' : 'parse-register-row';
+        return `<div class="parse-row ${rowKind} tone-${escapeHtml(row.tone || 'normal')}"><code>${escapeHtml(row.bytes || row.register || '—')}</code><span>${escapeHtml(row.type || '—')}</span><span>${escapeHtml(row.unit || '~')}</span><span>${escapeHtml(row.field || row.register || '—')}</span><b>${escapeHtml(parsedValue ?? '—')}</b><strong>${escapeHtml(row.status || '—')}</strong><small>${escapeHtml(row.description || row.note || '—')}</small></div>`;
       }).join('') : `<p class="empty">${escapeHtml(frame.notice || (frame.source === 'device' ? '已记录真实字节流；当前协议库暂不能确认字段映射。' : '当前协议库不能确认此报文的字段映射。'))}</p>`;
-      return `<section class="parse-group ${frame === selectedFrame ? 'selected' : ''}"><div class="parse-raw-line"><time>[${escapeHtml(frame.time)}]</time><b class="${frame.dir.toLowerCase()}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code></div><h3><span>${escapeHtml(groupTitle)}</span><small>${escapeHtml(summary)}</small></h3>${body}</section>`;
+      const direction = frame.dir.toLowerCase();
+      const checksumTone = /错误|无效|invalid/i.test(frame.checksum || '') ? 'checksum-error' : /通过|valid/i.test(frame.checksum || '') ? 'checksum-valid' : 'checksum-unknown';
+      return `<section class="parse-group direction-${direction} ${checksumTone} ${frame === selectedFrame ? 'selected latest' : ''}"><div class="parse-raw-line"><time>[${escapeHtml(frame.time)}]</time><b class="${direction}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code></div><h3><span>${escapeHtml(groupTitle)}</span><small>${escapeHtml(summary)}</small></h3>${body}</section>`;
     }).join('');
     const latest = visible.at(-1);
     $('parseBasis').textContent = latest.source === 'import' ? `${protocols[latest.protocol].detail} · 导入校验` : `${protocols[currentProtocol()].detail} · ${runtimeSession().detectedProfile || '自动识别中'}`;
@@ -282,9 +289,6 @@
       latestHardwareFrame = frame;
     }
     if (parsed.checksum === 'valid' && followLatestFrame) selectedFrame = frame;
-    renderStatus();
-    renderFrames();
-    if (selectedFrame) renderSelectedFrame();
   }
 
   function handleXiaoanFrame(result, timestamp, port) {
@@ -296,7 +300,6 @@
     if (!frame) return;
     latestHardwareFrame = frame; latestRawHex = result.hex;
     if (followLatestFrame) selectedFrame = frame;
-    renderStatus(); renderFrames(); renderSelectedFrame();
   }
 
   function handleUnverifiedBlock(bytes, timestamp, port) {
@@ -305,7 +308,6 @@
     if (!frame) return;
     latestHardwareFrame = frame; latestRawHex = hex;
     if (followLatestFrame) selectedFrame = frame;
-    renderStatus(); renderFrames(); renderSelectedFrame();
   }
 
   function addImported(protocol, rawHex, timestamp = Date.now()) {
@@ -421,7 +423,7 @@
         }
         for (const item of snapshot.events || []) eventCursor = Math.max(eventCursor, item.seq);
         renderStatus();
-        if ((snapshot.rx || []).length && !paused) { renderFrames(); if (selectedFrame) renderSelectedFrame(); }
+        if ((snapshot.rx || []).length && !paused) { renderFrames(); renderSelectedFrame(); }
       } catch (error) {
         if (operationEpoch !== serialOperationEpoch) return;
         state = { ...state, connected: false, error: error.message };
@@ -653,6 +655,14 @@
   $('pauseParserButton').addEventListener('click', event => { event.stopImmediatePropagation(); command('pause-capture'); });
   $('exportParserButton').addEventListener('click', event => { event.stopImmediatePropagation(); exportCsv(); });
   $('clearParserButton').addEventListener('click', event => { event.stopImmediatePropagation(); command('clear-frames'); });
+  $('frameList').addEventListener('click', event => {
+    const button = event.target.closest('[data-frame-index]');
+    if (!button) return;
+    selectedFrame = runtimeFrames()[Number(button.dataset.frameIndex)] || selectedFrame;
+    renderFrames();
+    renderSelectedFrame();
+  });
+  $('frameList').addEventListener('dblclick', event => event.target.closest('.frame')?.classList.toggle('expanded'));
   $('reportExportButton').addEventListener('click', exportReportHtml);
   $('reportSessionButton').addEventListener('click', exportSession);
   document.querySelectorAll('.frames .filters > button').forEach(button => button.addEventListener('click', () => {

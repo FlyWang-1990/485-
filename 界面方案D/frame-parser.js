@@ -170,6 +170,7 @@
     if (contains(0xA102)) rows.push(...bitRows(nameOf(0xA102), wordAt(0xA102), [[6, '载人状态', 'passenger'], [5, '防飞车状态', 'antiRunaway'], [4, '超重状态', 'overweight'], [3, '空车标定'], [2, '堵转状态'], [1, '电机运行状态'], [0, '刹车状态']]));
     for (const address of [0xA110, 0xA318]) if (contains(address)) {
       const word = wordAt(address);
+      rows.push({ register: nameOf(address), type: 'Uint16 · BE', value: `0x${word.toString(16).padStart(4, '0').toUpperCase()} (${word})`, rawValue: String(word), field: '防载人感应参数状态', note: '完整寄存器原始值；下方按协议位定义展开' });
       rows.push(...bitRows(nameOf(address), word, [[15, '电机模式'], [14, '超载阈值使能'], [13, '超重阈值使能'], [12, '空车标定使能'], [11, '静止超载功能开关'], [10, '运行超载功能开关'], [9, '超重功能开关'], [8, '主动禁转把'], [7, '防飞车功能开关'], [6, '防飞车阈值使能']]));
       rows.push({ register: nameOf(address), type: '综合状态', value: word & 0x8000 ? '开启' : '关闭', rawValue: String((word >> 15) & 1), field: '防载人功能', semantic: 'passengerProtection', note: word & 0x8000 ? '重力感应电机' : '普通电机' });
     }
