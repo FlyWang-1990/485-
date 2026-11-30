@@ -82,7 +82,7 @@ test('real A102 bit6 passenger trigger overrides the configured anti-passenger i
   const card = buildMetricModels(state, { connected: true }, 'tb')[3];
   assert.equal(state.values.passenger.value, '开启');
   assert.equal(state.values.overweight.value, '关闭');
-  assert.equal(card.value, '已载人');
+  assert.equal(card.value, '已超载');
   assert.equal(card.status, '载人触发');
   assert.equal(card.tone, 'warning');
 });

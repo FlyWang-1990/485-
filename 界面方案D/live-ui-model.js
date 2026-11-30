@@ -104,7 +104,7 @@
     const protectionCard = overweight ? {
       value: '超重', status: '超重触发', tone: 'warning',
     } : passenger ? {
-      value: '已载人', status: '载人触发', tone: 'warning',
+      value: '已超载', status: '载人触发', tone: 'warning',
     } : protectionValue ? {
       value: protectionValue,
       status: protection?.note || (protectionValue === '开启' ? '已开启' : '已关闭'),
