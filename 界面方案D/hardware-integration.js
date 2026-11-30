@@ -87,6 +87,14 @@
       return;
     }
     if (!visible.includes(selectedFrame)) selectedFrame = visible.at(-1);
+    const columnHead = '<div class="parse-column-head"><span>字节指令</span><span>数据类型</span><span>单位</span><span>字段/位段</span><span>解析值</span><span>功能/状态</span><span>描述</span></div>';
+    const wireLines = frame => {
+      const paired = String(frame.hex || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+        const match = line.match(/^(TX|RX)\s*:\s*(.+)$/i);
+        return match ? { direction: match[1].toUpperCase(), hex: match[2] } : null;
+      }).filter(Boolean);
+      return paired.length ? paired : [{ direction: frame.dir, hex: frame.hex }];
+    };
     $('parseRows').innerHTML = visible.map(frame => {
       const rows = frame.rows || [];
       const title = frame.dir === 'TX' ? '发送 TX' : '接收 RX';
@@ -100,7 +108,17 @@
       }).join('') : `<p class="empty">${escapeHtml(frame.notice || (frame.source === 'device' ? '已记录真实字节流；当前协议库暂不能确认字段映射。' : '当前协议库不能确认此报文的字段映射。'))}</p>`;
       const direction = frame.dir.toLowerCase();
       const checksumTone = /错误|无效|invalid/i.test(frame.checksum || '') ? 'checksum-error' : /通过|valid/i.test(frame.checksum || '') ? 'checksum-valid' : 'checksum-unknown';
-      return `<section class="parse-group direction-${direction} ${checksumTone} ${frame === selectedFrame ? 'selected latest' : ''}"><div class="parse-raw-line"><time>[${escapeHtml(frame.time)}]</time><b class="${direction}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code></div><h3><span>${escapeHtml(groupTitle)}</span><small>${escapeHtml(summary)}</small></h3>${body}</section>`;
+      const raw = wireLines(frame).map(line => {
+        const lineDirection = line.direction.toUpperCase();
+        const lineTone = lineDirection.toLowerCase();
+        const operation = lineDirection === 'TX' ? '请求' : '响应';
+        const protocolLabel = currentProtocol() === 'xa' ? '小安协议' : 'MODBUS';
+        const detail = [meta.deviceAddress && `从机${meta.deviceAddress}`, meta.functionCode && `功能码${meta.functionCode}`].filter(Boolean).join(' · ');
+        return `<div class="parse-wire-line direction-${lineTone}" data-direction="${lineDirection}"><time>[${escapeHtml(frame.time)}]</time><b class="${lineTone}">${lineDirection}</b><span>${protocolLabel}${operation}${detail ? ` · ${escapeHtml(detail)}` : ''}</span><code>${escapeHtml(line.hex)}</code></div>`;
+      }).join('');
+      const readRequestOnly = frame.dir === 'TX' && meta.functionCode === '0x03';
+      const group = readRequestOnly ? '' : `<section class="parse-group direction-${direction} ${checksumTone} ${frame === selectedFrame ? 'selected latest' : ''}"><h3><span>${escapeHtml(groupTitle)}</span><small>${escapeHtml(summary)}</small></h3>${columnHead}${body}</section>`;
+      return `<div class="parse-sequence">${raw}${group}</div>`;
     }).join('');
     const latest = visible.at(-1);
     $('parseBasis').textContent = latest.source === 'import' ? `${protocols[latest.protocol].detail} · 导入校验` : `${protocols[currentProtocol()].detail} · ${runtimeSession().detectedProfile || '自动识别中'}`;

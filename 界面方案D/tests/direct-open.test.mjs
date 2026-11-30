@@ -837,7 +837,7 @@ test('parser keeps multiple recent frame groups instead of replacing the previou
     await page.click('#parseImportedButton');
     assert.equal(await page.locator('#parseRows .parse-group').count(), 2);
     assert.match(await page.locator('#parseRows').innerText(), /接收 RX/);
-    assert.deepEqual(await page.locator('.parse-head span').allTextContents(), ['字节指令', '数据类型', '单位', '字段/位段', '解析值', '功能/状态', '描述']);
+    assert.deepEqual(await page.locator('.parse-group .parse-column-head').first().locator('span').allTextContents(), ['字节指令', '数据类型', '单位', '字段/位段', '解析值', '功能/状态', '描述']);
   } finally { await browser.close(); }
 });
 
@@ -856,11 +856,32 @@ test('imported real TB request and response renders seven columns with expanded 
     assert.match(await parser.innerText(), /开启/);
     assert.equal(await parser.locator('.parse-row').first().locator(':scope > *').count(), 7);
     assert.equal(await parser.locator('.tone-enabled').count() > 0, true);
-    assert.match(await parser.locator('.parse-raw-line').innerText(), /04 03 02 A3 00 0C B4/);
+    assert.match(await parser.locator('.parse-wire-line').nth(1).innerText(), /04 03 02 A3 00 0C B4/);
     assert.equal(await parser.locator('.parse-group.direction-rx').count(), 1);
     assert.equal(await parser.locator('.parse-register-row').count() > 0, true);
     assert.equal(await parser.locator('.parse-bit-row').count() > 0, true);
     assert.equal(await parser.locator('.parse-summary-row').count(), 1);
+  } finally { await browser.close(); }
+});
+
+test('paired request and response use standalone raw lines and a repeated seven-column header', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    await page.goto(appUrl);
+    await page.selectOption('#protocol', 'tb');
+    await page.evaluate(() => document.querySelector('[data-command="import-frame"]').click());
+    await page.fill('#importHexInput', 'TX: 04 03 A3 18 00 01 26 1C\nRX: 04 03 02 A3 00 0C B4');
+    await page.click('#parseImportedButton');
+    const parser = page.locator('#parseRows');
+    assert.deepEqual(await parser.locator('.parse-wire-line').evaluateAll(lines => lines.map(line => line.getAttribute('data-direction'))), ['TX', 'RX']);
+    assert.match(await parser.locator('.parse-wire-line').nth(0).innerText(), /04 03 A3 18 00 01 26 1C/);
+    assert.match(await parser.locator('.parse-wire-line').nth(1).innerText(), /04 03 02 A3 00 0C B4/);
+    assert.deepEqual(await parser.locator('.parse-group .parse-column-head span').allTextContents(), ['字节指令', '数据类型', '单位', '字段/位段', '解析值', '功能/状态', '描述']);
+    assert.equal(await parser.locator('.parse-group .parse-wire-line').count(), 0);
+    assert.equal(await page.locator('.parser > .parse-head').count(), 0);
+    const [wireBox, groupBox] = await Promise.all([parser.locator('.parse-wire-line').first().boundingBox(), parser.locator('.parse-group').boundingBox()]);
+    assert.ok(Math.abs(wireBox.x - groupBox.x) <= 2, `raw line and parse card must align: ${wireBox.x} vs ${groupBox.x}`);
   } finally { await browser.close(); }
 });
 
