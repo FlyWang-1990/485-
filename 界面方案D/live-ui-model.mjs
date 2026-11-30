@@ -1,3 +1,3 @@
 import './live-ui-model.js';
 
-export const { buildDeviceIdentityItems, buildIdentitySummaryRows, buildMetricModels, createModbusRequestTracker, recentParsedFrames, runtimeDeviceModel } = globalThis.LinkbusLiveUiModel;
+export const { buildDeviceIdentityItems, buildMetricModels, createModbusRequestTracker, recentParsedFrames, runtimeDeviceModel } = globalThis.LinkbusLiveUiModel;

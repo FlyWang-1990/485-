@@ -57,9 +57,7 @@ test('index.html can render when opened directly from the file system', async ()
     assert.equal(await page.locator('#metrics > div').count(), 4);
     assert.equal(await page.locator('#deviceIdentity').count(), 1);
     assert.equal(await page.locator('#deviceIdentity').isHidden(), true);
-    assert.deepEqual(await page.locator('#deviceIdentityItems dt').allInnerTexts(), [
-      '协议版本', '设备类型', '厂商', '厂商代码', '型号', '硬件型号', '客户型号', '硬件版本', '软件版本', '设备序列号',
-    ]);
+    assert.deepEqual(await page.locator('#deviceIdentityItems dt').allInnerTexts(), []);
     assert.equal(await page.locator('#frameList .frame').count(), 0);
     assert.match(await page.locator('#frameList').innerText(), /设备未连接，请连接设备/);
     assert.doesNotMatch(await page.locator('#frameList').innerText(), /演示帧/);
@@ -697,6 +695,55 @@ test('frame stream hides description column and renders direction groups', async
   assert.match(source, /parse-group/);
   assert.doesNotMatch(source, /latestFault\.scrollIntoView/);
   assert.match(source, /frameList'\)\.scrollTop\s*=\s*\$\('frameList'\)\.scrollHeight/);
+});
+
+test('live parser has no duplicate accumulated identity summary', async () => {
+  const source = await readFile(new URL('../hardware-integration.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /identity-summary|当前设备信息汇总|累计解析|buildIdentitySummaryRows/);
+});
+
+test('connected live view fits 1440x900 and scrolls only inside frame panes', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const snapshot = serialSnapshot({
+      state: 'connected', connected: true, port: 'COM8', connectedAt: 100,
+      rx: [
+        { seq: 1, ts: 110, port: 'COM8', hex: '04 03 A0 00 00 16 E6 51' },
+        { seq: 2, ts: 120, port: 'COM8', hex: '04 03 2C 00 00 00 04 01 00 09 00 01 00 73 69 6E 65 2D 70 6F 77 65 72 2D 32 30 62 30 33 32 30 32 31 2D 32 31 2D 30 39 2D 30 30 30 31 30 0D 1B E5 4D' },
+      ],
+    });
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: snapshot });
+      return route.fulfill({ json: snapshot });
+    });
+    await page.locator('#protocol').selectOption('tb');
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    await page.waitForFunction(() => !document.querySelector('#deviceIdentity').hidden);
+
+    assert.deepEqual(await page.locator('#deviceIdentityItems dt').allInnerTexts(), [
+      '设备类型', '厂商', '软件版本', '硬件版本', '设备序列号', '硬件型号', '客户型号',
+    ]);
+    const layout = await page.evaluate(() => {
+      const live = document.querySelector('#liveView').getBoundingClientRect();
+      const workspace = document.querySelector('#liveView .workspace').getBoundingClientRect();
+      const style = id => getComputedStyle(document.querySelector(id)).overflowY;
+      return {
+        pageHeight: document.documentElement.scrollHeight,
+        viewportHeight: innerHeight,
+        liveBottom: live.bottom,
+        workspaceHeight: workspace.height,
+        frameOverflow: style('#frameList'),
+        parseOverflow: style('#parseRows'),
+      };
+    });
+    assert.equal(layout.pageHeight <= layout.viewportHeight, true, JSON.stringify(layout));
+    assert.equal(layout.liveBottom <= layout.viewportHeight, true, JSON.stringify(layout));
+    assert.equal(layout.workspaceHeight >= 220, true, JSON.stringify(layout));
+    assert.match(layout.frameOverflow, /auto|scroll/);
+    assert.match(layout.parseOverflow, /auto|scroll/);
+  } finally { await browser.close(); }
 });
 
 test('parser keeps multiple recent frame groups instead of replacing the previous result', async () => {

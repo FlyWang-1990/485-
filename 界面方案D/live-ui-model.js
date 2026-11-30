@@ -47,55 +47,45 @@
     const values = deviceState.values || {};
     const rows = deviceState.rows || [];
     const semantic = key => values[key]?.value || '';
-    const find = pattern => rows.find(row => pattern.test([row.register, row.field, row.note].filter(Boolean).join(' ')))?.value || '';
+    const field = (...names) => rows.find(row => names.includes(row.field))?.value || '';
     return {
-      protocolVersion: semantic('protocolVersion') || find(/协议版本/),
-      deviceType: semantic('deviceType') || find(/设备类型/),
-      manufacturer: semantic('manufacturer') || find(/制造厂信息|厂商名称/),
-      manufacturerCode: semantic('manufacturerCode') || find(/厂商代码|厂商编号/),
-      model: semantic('model') || semantic('deviceType') || find(/型号|设备类型/) || deviceState.detectedProfile || '',
-      hardwareModel: semantic('hardwareModel') || find(/硬件型号/),
-      customerModel: semantic('customerModel') || find(/客户型号/),
-      hardwareVersion: semantic('hardwareVersion') || find(/硬件版本/),
-      softwareVersion: semantic('softwareVersion') || find(/软件版本|固件版本/),
-      serialNumber: semantic('serialNumber') || find(/序列号|设备编号|SN/i),
+      protocolVersion: semantic('protocolVersion') || field('协议版本'),
+      deviceType: semantic('deviceType') || field('设备类型'),
+      manufacturer: semantic('manufacturer') || field('制造厂信息', '厂商名称'),
+      manufacturerCode: semantic('manufacturerCode') || field('厂商代码', '厂商编号'),
+      model: semantic('model') || field('型号', '设备型号'),
+      hardwareModel: semantic('hardwareModel') || field('硬件型号'),
+      customerModel: semantic('customerModel') || field('客户型号'),
+      hardwareVersion: semantic('hardwareVersion') || field('硬件版本'),
+      softwareVersion: semantic('softwareVersion') || field('软件版本', '固件版本'),
+      serialNumber: semantic('serialNumber') || field('设备序列号', '序列号', '设备编号', 'SN'),
     };
   }
 
-  function buildDeviceIdentityItems(device = {}) {
-    return [
-      ['协议版本', device.protocolVersion],
-      ['设备类型', device.deviceType],
-      ['厂商', device.manufacturer],
-      ['厂商代码', device.manufacturerCode],
-      ['型号', device.model],
-      ['硬件型号', device.hardwareModel],
-      ['客户型号', device.customerModel],
-      ['硬件版本', device.hardwareVersion],
-      ['软件版本', device.softwareVersion],
-      ['设备序列号', device.serialNumber],
-    ].map(([label, value]) => ({ label, value: value || '—' }));
-  }
-
-  function protocolVersionFromDetail(detail = '') {
-    return String(detail).match(/(?:^|\s|·)(V[\d.]+)/i)?.[1] || '';
-  }
-
-  function buildIdentitySummaryRows(device = {}, protocol = {}) {
-    const protocolVersion = device.protocolVersion || protocolVersionFromDetail(protocol.detail);
-    const definitions = [
-      ['协议版本', protocolVersion, device.protocolVersion ? '设备响应' : '当前协议库版本'],
-      ['厂商代码', device.manufacturerCode, device.manufacturerCode ? '设备响应' : '当前协议未提供独立厂商代码'],
-      ['型号', device.model, '设备响应'],
-      ['软件版本', device.softwareVersion, '设备响应'],
-      ['硬件版本', device.hardwareVersion, '设备响应'],
-      ['SN', device.serialNumber, '设备响应'],
-    ];
-    return definitions.map(([field, value, description]) => ({
-      register: '设备信息汇总', bytes: '累计解析', type: field === '协议版本' && !device.protocolVersion ? '协议库' : '设备响应', unit: '~',
-      field, value: value || '—', status: value ? '已读取' : '未提供', description,
-      tone: value ? 'normal' : 'disabled', source: field === '协议版本' && !device.protocolVersion ? 'protocol' : value ? 'device' : 'unavailable',
-    }));
+  function buildDeviceIdentityItems(device = {}, protocol = '') {
+    const schemas = {
+      tb: [
+        ['设备类型', 'deviceType'], ['厂商', 'manufacturer'], ['软件版本', 'softwareVersion'],
+        ['硬件版本', 'hardwareVersion'], ['设备序列号', 'serialNumber'], ['硬件型号', 'hardwareModel'], ['客户型号', 'customerModel'],
+      ],
+      xa: [
+        ['协议版本', 'protocolVersion'], ['厂商', 'manufacturer'], ['厂商代码', 'manufacturerCode'],
+        ['型号', 'model'], ['软件版本', 'softwareVersion'],
+      ],
+      aio: [
+        ['协议版本', 'protocolVersion'], ['设备类型', 'deviceType'], ['厂商', 'manufacturer'], ['厂商代码', 'manufacturerCode'],
+        ['型号', 'model'], ['硬件型号', 'hardwareModel'], ['客户型号', 'customerModel'],
+        ['硬件版本', 'hardwareVersion'], ['软件版本', 'softwareVersion'], ['设备序列号', 'serialNumber'],
+      ],
+      om: [
+        ['协议版本', 'protocolVersion'], ['设备类型', 'deviceType'], ['厂商', 'manufacturer'], ['厂商代码', 'manufacturerCode'],
+        ['型号', 'model'], ['硬件版本', 'hardwareVersion'], ['软件版本', 'softwareVersion'], ['设备序列号', 'serialNumber'],
+      ],
+    };
+    return (schemas[protocol] || []).flatMap(([label, key]) => {
+      const value = device[key];
+      return value === undefined || value === null || String(value).trim() === '' ? [] : [{ label, value: String(value) }];
+    });
   }
 
   function buildMetricModels(deviceState = {}, connectionState = {}, protocol = deviceState.protocol) {
@@ -128,5 +118,5 @@
     ];
   }
 
-  return { buildDeviceIdentityItems, buildIdentitySummaryRows, buildMetricModels, createModbusRequestTracker, recentParsedFrames, runtimeDeviceModel };
+  return { buildDeviceIdentityItems, buildMetricModels, createModbusRequestTracker, recentParsedFrames, runtimeDeviceModel };
 });

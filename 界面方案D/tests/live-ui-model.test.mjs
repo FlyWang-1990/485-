@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDeviceIdentityItems, buildIdentitySummaryRows, buildMetricModels, createModbusRequestTracker, recentParsedFrames, runtimeDeviceModel } from '../live-ui-model.mjs';
+import { buildDeviceIdentityItems, buildMetricModels, createModbusRequestTracker, recentParsedFrames, runtimeDeviceModel } from '../live-ui-model.mjs';
 import { parseLiveRequest } from '../frame-parser.mjs';
 import { createDeviceState, mergeParsedFrame } from '../live-device-state.mjs';
 
@@ -86,19 +86,34 @@ test('runtime device identity prefers parsed semantic values', () => {
   assert.equal(device.serialNumber, '2021-21-09-00010');
 });
 
-test('device identity items keep the same fields for Xiaoan and Taibite and mark missing values', () => {
+test('Taibite device identity follows the photographed A000-A015 register table', () => {
+  const taibite = buildDeviceIdentityItems({
+    protocolVersion: 'V1.1.10', deviceType: 'MC (04)', manufacturer: 'sine-power-20b03', manufacturerCode: '0x09',
+    model: '0x0D1B', hardwareModel: '0x0D', customerModel: '0x1B', hardwareVersion: 'V1.0',
+    softwareVersion: 'V1.0.9.0', serialNumber: '2021-21-09-00010',
+  }, 'tb');
+
+  assert.deepEqual(taibite, [
+    { label: '设备类型', value: 'MC (04)' },
+    { label: '厂商', value: 'sine-power-20b03' },
+    { label: '软件版本', value: 'V1.0.9.0' },
+    { label: '硬件版本', value: 'V1.0' },
+    { label: '设备序列号', value: '2021-21-09-00010' },
+    { label: '硬件型号', value: '0x0D' },
+    { label: '客户型号', value: '0x1B' },
+  ]);
+  assert.equal(taibite.some(item => ['协议版本', '厂商代码', '型号'].includes(item.label)), false);
+});
+
+test('each protocol identity omits unsupported and unread values instead of placeholders', () => {
   const xiaoan = buildDeviceIdentityItems({
     protocolVersion: 'V7', manufacturer: '赛盈', manufacturerCode: '0x09', model: '0x02', softwareVersion: '0x12',
-  });
-  const taibite = buildDeviceIdentityItems({
-    protocolVersion: 'V1.1.10', manufacturer: 'sine-power-20b03', model: '0x0D1B', hardwareModel: '0x0D', customerModel: '0x1B',
-    hardwareVersion: 'V1.0', softwareVersion: 'V1.0.9.0', serialNumber: '2021-21-09-00010',
-  });
-  assert.deepEqual(xiaoan.map(item => item.label), taibite.map(item => item.label));
-  assert.equal(xiaoan.find(item => item.label === '硬件版本')?.value, '—');
-  assert.equal(xiaoan.find(item => item.label === '设备序列号')?.value, '—');
-  assert.equal(taibite.find(item => item.label === '硬件型号')?.value, '0x0D');
-  assert.equal(taibite.find(item => item.label === '客户型号')?.value, '0x1B');
+  }, 'xa');
+  assert.deepEqual(xiaoan.map(item => item.label), ['协议版本', '厂商', '厂商代码', '型号', '软件版本']);
+
+  const aio = buildDeviceIdentityItems({ manufacturer: '华慧', model: '', softwareVersion: 'V2.3' }, 'aio');
+  assert.deepEqual(aio, [{ label: '厂商', value: '华慧' }, { label: '软件版本', value: 'V2.3' }]);
+  assert.equal([...xiaoan, ...aio].some(item => item.value === '—' || !item.value), false);
 });
 
 test('real checksum-valid TB write traffic updates the four-card state without fabricating current', () => {
@@ -150,20 +165,4 @@ test('request tracker matches Modbus 0x10 acknowledgements by address and range'
   const matched = tracker.match(Uint8Array.from([0x04, 0x10, 0xA3, 0x18, 0x00, 0x01, 0xA3, 0xDF]), 1100);
   assert.equal(matched?.start, 0xA318);
   assert.equal(matched?.count, 1);
-});
-
-test('parser identity summary retains real TB device information after later frames', () => {
-  const device = {
-    protocolVersion: '', deviceType: 'MC (04)', manufacturer: 'sine-power-20b03', manufacturerCode: '',
-    model: '0x0D1B', hardwareVersion: 'V1.0', softwareVersion: 'V1.0.9.0', serialNumber: '2021-21-09-00010',
-  };
-  const rows = buildIdentitySummaryRows(device, { name: '泰比特', detail: 'MODBUS RTU · V1.1.10' });
-  assert.deepEqual(rows.map(row => row.field), ['协议版本', '厂商代码', '型号', '软件版本', '硬件版本', 'SN']);
-  assert.equal(rows.find(row => row.field === '协议版本')?.value, 'V1.1.10');
-  assert.equal(rows.find(row => row.field === '厂商代码')?.value, '—');
-  assert.match(rows.find(row => row.field === '厂商代码')?.description, /协议未提供/);
-  assert.equal(rows.find(row => row.field === '型号')?.value, '0x0D1B');
-  assert.equal(rows.find(row => row.field === '软件版本')?.value, 'V1.0.9.0');
-  assert.equal(rows.find(row => row.field === '硬件版本')?.value, 'V1.0');
-  assert.equal(rows.find(row => row.field === 'SN')?.value, '2021-21-09-00010');
 });

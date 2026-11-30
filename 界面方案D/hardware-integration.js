@@ -84,8 +84,6 @@
       return;
     }
     if (!visible.includes(selectedFrame)) selectedFrame = visible.at(-1);
-    const identityRows = globalThis.LinkbusLiveUiModel.buildIdentitySummaryRows(runtimeDevice(), protocols[currentProtocol()]);
-    const hasDeviceIdentity = identityRows.some(row => row.source === 'device');
     $('parseRows').innerHTML = visible.map(frame => {
       const rows = frame.rows || [];
       const title = frame.dir === 'TX' ? '发送 TX' : '接收 RX';
@@ -97,7 +95,7 @@
         return `<div class="parse-row tone-${escapeHtml(row.tone || 'normal')}"><code>${escapeHtml(row.bytes || row.register || '—')}</code><span>${escapeHtml(row.type || '—')}</span><span>${escapeHtml(row.unit || '~')}</span><span>${escapeHtml(row.field || row.register || '—')}</span><b>${escapeHtml(parsedValue ?? '—')}</b><strong>${escapeHtml(row.status || '—')}</strong><small>${escapeHtml(row.description || row.note || '—')}</small></div>`;
       }).join('') : `<p class="empty">${escapeHtml(frame.notice || (frame.source === 'device' ? '已记录真实字节流；当前协议库暂不能确认字段映射。' : '当前协议库不能确认此报文的字段映射。'))}</p>`;
       return `<section class="parse-group ${frame === selectedFrame ? 'selected' : ''}"><div class="parse-raw-line"><time>[${escapeHtml(frame.time)}]</time><b class="${frame.dir.toLowerCase()}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code></div><h3><span>${escapeHtml(groupTitle)}</span><small>${escapeHtml(summary)}</small></h3>${body}</section>`;
-    }).join('') + (hasDeviceIdentity ? `<section class="parse-group identity-summary"><h3><span>当前设备信息汇总 · 持续保留</span><small>来自本次真实设备响应与当前协议库</small></h3>${identityRows.map(row => `<div class="parse-row tone-${escapeHtml(row.tone)}"><code>${escapeHtml(row.bytes)}</code><span>${escapeHtml(row.type)}</span><span>${escapeHtml(row.unit)}</span><span>${escapeHtml(row.field)}</span><b>${escapeHtml(row.value)}</b><strong>${escapeHtml(row.status)}</strong><small>${escapeHtml(row.description)}</small></div>`).join('')}</section>` : '');
+    }).join('');
     const latest = visible.at(-1);
     $('parseBasis').textContent = latest.source === 'import' ? `${protocols[latest.protocol].detail} · 导入校验` : `${protocols[currentProtocol()].detail} · ${runtimeSession().detectedProfile || '自动识别中'}`;
     $("parseRows").ondblclick = () => $("parseRows").classList.toggle("expanded");
@@ -121,10 +119,10 @@
     const panel = $('deviceIdentity');
     const runtime = runtimeSession();
     const device = runtimeDevice();
-    const items = globalThis.LinkbusLiveUiModel.buildDeviceIdentityItems(device);
+    const items = globalThis.LinkbusLiveUiModel.buildDeviceIdentityItems(device, currentProtocol());
     panel.hidden = runtime.connected !== true;
     $('deviceIdentityProtocol').textContent = protocols[currentProtocol()].name;
-    $('deviceIdentityStatus').textContent = items.some(item => item.value !== '—') ? '真实设备响应 · 实时更新' : '等待当前协议设备信息响应';
+    $('deviceIdentityStatus').textContent = items.length ? '真实设备响应 · 实时更新' : '等待当前协议设备信息响应';
     $('deviceIdentityItems').innerHTML = items.map(item => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd></div>`).join('');
   }
 
