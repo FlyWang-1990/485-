@@ -204,13 +204,31 @@ test('every parsed row exposes the seven-column display model and bit status ton
   const result = parseLiveResponse('tb', '', Uint8Array.from([0x04, 0x03, 0x02, 0xA3, 0x00, 0x0C, 0xB4]), {
     address: 0x04, functionCode: 3, start: 0xA318, count: 1,
   });
-  const bit = result.rows.find(row => row.bytes === 'Bit15');
+  const bit = result.rows.find(row => row.register === '0xA318.bit15');
   assert.deepEqual(Object.keys(bit).filter(key => ['bytes', 'type', 'unit', 'field', 'value', 'status', 'description', 'tone'].includes(key)).sort(),
     ['bytes', 'description', 'field', 'status', 'tone', 'type', 'unit', 'value']);
   assert.equal(bit.status, '开启');
   assert.equal(bit.tone, 'enabled');
+  assert.equal(bit.bytes, 'A3 00 · Bit15');
   assert.equal(result.meta.startAddress, '0xA318');
   assert.equal(result.meta.registerCount, 1);
+});
+
+test('real TB passenger trigger rows retain the source register bytes in the parser display model', () => {
+  const result = parseLiveResponse('tb', '', Uint8Array.from([
+    0x04, 0x03, 0x18, 0xC0, 0x19, 0x00, 0x00, 0x00, 0x40, 0x10, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1A,
+    0x00, 0x00, 0x00, 0x00, 0x16, 0x3A,
+  ]), null);
+  const passenger = result.rows.find(row => row.semantic === 'passenger');
+  const overweight = result.rows.find(row => row.semantic === 'overweight');
+
+  assert.equal(passenger.bytes, '00 40 · Bit6');
+  assert.equal(passenger.rawValue, '1');
+  assert.equal(passenger.status, '开启');
+  assert.equal(overweight.bytes, '00 40 · Bit4');
+  assert.equal(overweight.rawValue, '0');
+  assert.equal(overweight.status, '关闭');
 });
 
 test('decodes real TB-110 Modbus 0x10 TX payloads into live semantic values', () => {

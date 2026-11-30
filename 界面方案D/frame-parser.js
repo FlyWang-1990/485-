@@ -128,6 +128,20 @@
       }
       return values;
     };
+    const hexBytes = values => values.map(value => value.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+    const sourceBytesFor = registerName => {
+      const text = String(registerName || '');
+      const addresses = [...text.matchAll(/0x([0-9a-f]{4})/ig)].map(match => Number.parseInt(match[1], 16));
+      if (!addresses.length) return '';
+      const first = addresses[0];
+      const last = addresses.length > 1 ? addresses.at(-1) : first;
+      if (!contains(first, last - first + 1)) return '';
+      const bytes = bytesAt(first, last - first + 1);
+      if (/\.hi(?:\.|$)/i.test(text)) return hexBytes(bytes.slice(0, 1));
+      if (/\.lo(?:\.|$)/i.test(text)) return hexBytes(bytes.slice(1, 2));
+      const bit = text.match(/\.bit(\d+)$/i);
+      return `${hexBytes(bytes)}${bit ? ` · Bit${bit[1]}` : ''}`;
+    };
     const uint32At = address => wordAt(address) * 0x10000 + wordAt(address + 1);
     const byteRow = (registerName, value, field, note, unit = '~') => rows.push({ register: registerName, type: 'Uint8', unit, value: String(value), rawValue: String(value), field, note });
     const vehicleControlRows = address => {
@@ -315,7 +329,7 @@
         note: '当前协议版本未定义该寄存器；保留原始值，待实机确认',
       });
     });
-    return rows;
+    return rows.map(row => ({ ...row, bytes: row.bytes || sourceBytesFor(row.register) || row.register }));
   }
   function decodeAio(start, words, definitions) {
     const rows = [];

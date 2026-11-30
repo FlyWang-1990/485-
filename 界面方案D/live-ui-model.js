@@ -95,10 +95,25 @@
       const value = row?.value || '';
       return { label, value: value || '—', detail: '', status: '', tone: value ? 'live' : 'idle' };
     };
-    const protection = values.passengerProtection || values.passenger;
+    const protection = values.passengerProtection;
     const protectionValue = protection?.value || '';
+    const passengerKnown = Boolean(values.passenger);
+    const passenger = values.passenger?.value === '开启';
     const threshold = values.overweightThreshold?.value || values.overloadThreshold?.value || '';
     const overweight = values.overweight?.value === '开启';
+    const protectionCard = overweight ? {
+      value: '超重', status: '超重触发', tone: 'warning',
+    } : passenger ? {
+      value: '已载人', status: '载人触发', tone: 'warning',
+    } : protectionValue ? {
+      value: protectionValue,
+      status: protection?.note || (protectionValue === '开启' ? '已开启' : '已关闭'),
+      tone: protectionValue === '开启' ? 'enabled' : 'disabled',
+    } : passengerKnown ? {
+      value: '未载人', status: '载人状态正常', tone: 'live',
+    } : {
+      value: '—', status: '等待实测', tone: 'idle',
+    };
     if (protocol === 'aio') return [
       ordinary('实时电压', 'voltage'),
       ordinary('实时电流', 'current'),
@@ -110,10 +125,10 @@
       ordinary('实时电流', 'current'),
       ordinary('实时速度', 'speed'),
       {
-        label: '防载人', value: protectionValue || '—',
+        label: '防载人', value: protectionCard.value,
         detail: threshold ? '载人阈值 ' + threshold : '载人阈值待协议确认',
-        status: overweight ? '超重触发' : protectionValue ? (protection?.note || (protectionValue === '开启' ? '已开启' : '已关闭')) : '等待实测',
-        tone: overweight ? 'warning' : protectionValue === '开启' ? 'enabled' : protectionValue ? 'disabled' : 'idle',
+        status: protectionCard.status,
+        tone: protectionCard.tone,
       },
     ];
   }

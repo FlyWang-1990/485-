@@ -68,6 +68,25 @@ test('anti-passenger card becomes warning only from a real overweight state', ()
   assert.equal(metrics[3].status, '超重触发');
 });
 
+test('real A102 bit6 passenger trigger overrides the configured anti-passenger idle presentation', () => {
+  let state = createDeviceState('tb');
+  state = mergeParsedFrame(state, parseLiveRequest('tb', '', Uint8Array.from([
+    0x04, 0x10, 0xA3, 0x18, 0x00, 0x01, 0x02, 0xA3, 0x00, 0x71, 0x22,
+  ])), 1000);
+  state = mergeParsedFrame(state, globalThis.LinkbusFrameParser.parseLiveResponse('tb', '', Uint8Array.from([
+    0x04, 0x03, 0x18, 0xC0, 0x19, 0x00, 0x00, 0x00, 0x40, 0x10, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1A,
+    0x00, 0x00, 0x00, 0x00, 0x16, 0x3A,
+  ]), null), 1100);
+
+  const card = buildMetricModels(state, { connected: true }, 'tb')[3];
+  assert.equal(state.values.passenger.value, '开启');
+  assert.equal(state.values.overweight.value, '关闭');
+  assert.equal(card.value, '已载人');
+  assert.equal(card.status, '载人触发');
+  assert.equal(card.tone, 'warning');
+});
+
 test('runtime device identity prefers parsed semantic values', () => {
   const values = {
     protocolVersion: { value: '7' }, manufacturer: { value: 'sine-power-20b03' },
