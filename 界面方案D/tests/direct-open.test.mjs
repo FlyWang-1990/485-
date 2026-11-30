@@ -63,7 +63,7 @@ test('index.html can render when opened directly from the file system', async ()
     assert.equal(await page.locator('#frameList .frame').count(), 0);
     assert.match(await page.locator('#frameList').innerText(), /设备未连接，请连接设备/);
     assert.doesNotMatch(await page.locator('#frameList').innerText(), /演示帧/);
-    assert.match(await page.locator('#metrics em').first().innerText(), /非实测/);
+    assert.equal(await page.locator('#metrics em').first().innerText(), '');
     assert.equal(await page.locator('#pollMode option[value="active"]').evaluate(option => option.disabled), true);
     await page.getByRole('button', { name: '视图', exact: true }).click();
     assert.equal(await page.locator('[data-menu-panel="view"]').isVisible(), true);
@@ -695,6 +695,8 @@ test('frame stream hides description column and renders direction groups', async
   assert.doesNotMatch(html.match(/<div class="frame-head">[\s\S]*?<\/div>/)?.[0] || '', /说明/);
   assert.match(source, /frame-group/);
   assert.match(source, /parse-group/);
+  assert.doesNotMatch(source, /latestFault\.scrollIntoView/);
+  assert.match(source, /frameList'\)\.scrollTop\s*=\s*\$\('frameList'\)\.scrollHeight/);
 });
 
 test('parser keeps multiple recent frame groups instead of replacing the previous result', async () => {

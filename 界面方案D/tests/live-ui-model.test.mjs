@@ -44,8 +44,14 @@ test('four card models use real semantic values and do not invent unavailable cu
   const metrics = buildMetricModels(deviceState, { connected: true });
   assert.deepEqual(metrics.map(item => item.label), ['实时电压', '实时电流', '实时速度', '防载人']);
   assert.equal(metrics[0].value, '51.459 V');
+  assert.equal(metrics[0].detail, '');
+  assert.equal(metrics[0].status, '');
   assert.equal(metrics[1].value, '—');
+  assert.equal(metrics[1].detail, '');
+  assert.equal(metrics[1].status, '');
   assert.equal(metrics[2].value, '0.0 km/h');
+  assert.equal(metrics[2].detail, '');
+  assert.equal(metrics[2].status, '');
   assert.equal(metrics[3].value, '开启');
   assert.equal(metrics[3].detail, '载人阈值 68');
   assert.equal(metrics[3].status, '重力感应电机');

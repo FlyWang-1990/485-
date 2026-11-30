@@ -100,13 +100,10 @@
 
   function buildMetricModels(deviceState = {}, connectionState = {}, protocol = deviceState.protocol) {
     const values = deviceState.values || {};
-    const updated = deviceState.updatedAt ? new Date(deviceState.updatedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '';
     const ordinary = (label, key) => {
       const row = values[key];
       const value = row?.value || '';
-      const source = row?.register ? row.register.replaceAll('0x', '') : '';
-      const raw = key === 'voltage' && row?.rawValue ? ` · ${row.rawValue} mV` : '';
-      return { label, value: value || '—', detail: value ? `${source}${raw} · 更新 ${updated}` : '', status: value ? '真实解析' : connectionState.connected ? '等待当前协议有效字段' : '非实测 · 无设备数据', tone: value ? 'live' : 'idle' };
+      return { label, value: value || '—', detail: '', status: '', tone: value ? 'live' : 'idle' };
     };
     const protection = values.passengerProtection || values.passenger;
     const protectionValue = protection?.value || '';

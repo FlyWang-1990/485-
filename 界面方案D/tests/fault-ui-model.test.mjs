@@ -62,6 +62,35 @@ test('unknown parsed active fault is appended instead of being discarded', () =>
   assert.equal(item?.source, '当前真实响应');
 });
 
+test('ordinary enabled state bits are not reported as unknown faults', () => {
+  const frame = {
+    checksum: 'CRC 通过',
+    hex: '04 10 A3 18 00 01 02 A3 00 71 22',
+    rows: [
+      { register: '0xA318.bit15', type: 'Bit', rawValue: '1', value: '开启', field: '电机模式' },
+      { register: '0xA318.bit9', type: 'Bit', rawValue: '1', value: '开启', field: '超重阈值使能' },
+      { register: '0xA318.bit8', type: 'Bit', rawValue: '1', value: '开启', field: '超重功能开关' },
+    ],
+  };
+  const state = model.buildFaultState({ entries, protocol: 'tb', profile: 'TB-110', frames: [frame] });
+
+  assert.equal(state.activeCount, 0);
+  assert.equal(state.items.some(item => item.name === '未定义故障'), false);
+});
+
+test('checksum-invalid bus fragments never become device faults', () => {
+  const frame = {
+    checksum: 'CRC 错误',
+    hex: '55 06 16 00 1C AA 55 06',
+    rows: [{ register: 'CRC16', type: 'CRC16', value: '错误', field: 'CRC16', note: 'CRC 校验错误' }],
+  };
+  const state = model.buildFaultState({ entries, protocol: 'tb', profile: 'TB-110', frames: [frame] });
+
+  assert.equal(state.activeCount, 0);
+  assert.equal(state.items.some(item => item.name === '错误'), false);
+  assert.equal(model.frameHasActiveFault(frame, state.catalog), false);
+});
+
 test('frame detection marks only frames carrying active faults', () => {
   const active = { rows: [{ register: '0xA101.bit11', type: 'Bit', rawValue: '1', value: '开启', field: '控制器故障' }] };
   const normal = { rows: [{ register: '0xA101.bit11', type: 'Bit', rawValue: '0', value: '关闭', field: '控制器故障' }] };

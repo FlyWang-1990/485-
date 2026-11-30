@@ -72,9 +72,7 @@
     const rx = sessionFrames.filter(frame => frame.source === 'device' && frame.dir === 'RX').length;
     $('frameList').closest('.panel').querySelector('footer').innerHTML = `<span><b class="${runtime.connected ? 'green-dot' : 'session-offline-dot'}"></b><span id="communicationState">${runtime.connected ? state.busState === 'active' ? '已连接 · 总线有数据' : '已连接 · 总线静默监听' : '串口未连接'}</span></span><span>设备 TX ${tx}</span><span>设备 RX ${rx}</span><span>导入 ${sessionFrames.filter(frame => frame.source === 'import').length}</span>`;
     if (followLatestFrame) requestAnimationFrame(() => {
-      const latestFault = [...$('frameList').querySelectorAll('[data-fault-frame="true"]')].at(-1);
-      if (latestFault) latestFault.scrollIntoView({ block: 'nearest' });
-      else $('frameList').scrollTop = $('frameList').scrollHeight;
+      $('frameList').scrollTop = $('frameList').scrollHeight;
     });
   }
   function renderSelectedFrame() {

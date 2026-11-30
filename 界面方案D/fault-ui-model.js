@@ -151,8 +151,18 @@
     return candidates.find(value => faultWords.test(value) && !/协议|定义|响应/.test(value)) || '未定义故障';
   }
 
+  function frameCanProveFault(frame) {
+    const checksum = String(frame?.checksum || '').trim();
+    return !checksum || /通过|valid/i.test(checksum);
+  }
+
+  function rowDescribesFault(row) {
+    return faultWords.test(`${row?.field || ''} ${row?.note || ''} ${row?.value || ''} ${row?.status || ''}`);
+  }
+
   function frameHasActiveFault(frame, catalog) {
-    return (frame?.rows || []).some(row => rowIsActive(row) && (catalog.some(item => rowMatchesFault(row, item)) || faultWords.test(`${row.field || ''} ${row.note || ''} ${row.value || ''}`)));
+    if (!frameCanProveFault(frame)) return false;
+    return (frame?.rows || []).some(row => rowIsActive(row) && (catalog.some(item => rowMatchesFault(row, item)) || rowDescribesFault(row)));
   }
 
   function buildFaultState({ entries, protocol, profile = '', frames = [] }) {
@@ -161,6 +171,7 @@
     const unknown = new Map();
 
     for (const frame of frames || []) {
+      if (!frameCanProveFault(frame)) continue;
       for (const row of frame?.rows || []) {
         const matches = items.filter(item => rowMatchesFault(row, item));
         if (matches.length) {
@@ -170,7 +181,7 @@
             item.frameHex = item.active ? String(frame.hex || '') : '';
             item.row = row;
           }
-        } else if (rowIsActive(row)) {
+        } else if (rowIsActive(row) && rowDescribesFault(row)) {
           const name = unknownName(row);
           const key = `${registerBase(row.register)}|${bitNumber(row.register) ?? ''}|${name}`;
           unknown.set(key, {
