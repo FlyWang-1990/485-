@@ -48,7 +48,6 @@
     $('communicationState').textContent = connected ? state.busState === 'active' ? '已连接 · 总线有数据' : '已连接 · 总线静默监听' : '串口未连接';
     $('disconnectButton').textContent = connected || state.enabled ? '断开设备' : '连接实物';
     $('serialError').textContent = state.error || (!connected && hostAvailable() ? '未连接；请选择电脑实际枚举到的 COM 口后连接。' : '');
-    renderDeviceIdentity();
     renderMetrics();
     if (state.port && [...$('serialPort').options].some(option => option.value === state.port)) $('serialPort').value = state.port;
   }
@@ -108,22 +107,6 @@
 
   function matchModbusRequest(bytes, timestamp) {
     return modbusRequests.match(bytes, timestamp);
-  }
-
-  function runtimeDevice() {
-    const runtime = runtimeSession();
-    return runtime.device || globalThis.LinkbusLiveUiModel.runtimeDeviceModel(runtime.deviceState || globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol()), protocols[currentProtocol()]);
-  }
-
-  function renderDeviceIdentity() {
-    const panel = $('deviceIdentity');
-    const runtime = runtimeSession();
-    const device = runtimeDevice();
-    const items = globalThis.LinkbusLiveUiModel.buildDeviceIdentityItems(device, currentProtocol());
-    panel.hidden = runtime.connected !== true;
-    $('deviceIdentityProtocol').textContent = protocols[currentProtocol()].name;
-    $('deviceIdentityStatus').textContent = items.length ? '真实设备响应 · 实时更新' : '等待当前协议设备信息响应';
-    $('deviceIdentityItems').innerHTML = items.map(item => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd></div>`).join('');
   }
 
   function publishRuntimePresentation(extra = {}) {

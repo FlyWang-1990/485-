@@ -124,15 +124,25 @@
     if ($('debugAutoScroll').checked && !paused) $('debugFrames').scrollTop = $('debugFrames').scrollHeight;
   }
 
-  function identityItems(runtime, rows) {
-    const findValue = pattern => rows.find(row => pattern.test(`${row.register} ${row.note}`))?.value;
+  function protocolVersionFromDetail(detail = '') {
+    return String(detail).match(/(?:^|\s|·)(V[\d.]+)/i)?.[1] || '';
+  }
+
+  function identityItems(runtime, family) {
+    const values = runtime.deviceState?.values || {};
     const device = runtime.device || runtime.identity || runtime.deviceIdentity || {};
-    return [
-      { label: '协议版本', value: findValue(/协议版本/) || device.protocolVersion || '未读取', note: '当前会话设备响应' },
-      { label: '厂商', value: device.manufacturer || '未读取', note: '当前会话设备身份' },
-      { label: '型号', value: findValue(/型号|设备类型/) || device.model || '未读取', note: '当前会话设备身份' },
-      { label: '软件版本', value: findValue(/软件版本|固件版本/) || device.softwareVersion || device.firmwareVersion || device.firmware || '未读取', note: '当前会话设备响应' }
+    const value = key => values[key]?.value || device[key] || '';
+    const protocolVersion = family === 'tb' ? protocolVersionFromDetail(protocols[family].detail) : value('protocolVersion');
+    const model = family === 'tb' && (value('hardwareModel') || value('customerModel'))
+      ? `硬件 ${value('hardwareModel') || '未读取'} · 客户 ${value('customerModel') || '未读取'}`
+      : value('model');
+    const items = [
+      { key: 'protocolVersion', label: '协议版本', value: protocolVersion, meta: family === 'tb' ? `当前协议库 · ${protocols[family].detail}` : values.protocolVersion ? `${values.protocolVersion.register} · ${values.protocolVersion.type}` : '当前设备响应' },
+      { key: 'manufacturer', label: '厂商', value: value('manufacturer'), meta: values.manufacturer ? `${values.manufacturer.register} · ${values.manufacturer.type}` : '当前设备身份' },
+      { key: 'model', label: '型号', value: model, meta: family === 'tb' ? `0xA015 · 原始值 ${value('model') || '未读取'}` : values.model ? `${values.model.register} · ${values.model.type}` : '当前设备身份' },
+      { key: 'softwareVersion', label: '软件版本', value: value('softwareVersion') || device.firmwareVersion || device.firmware || '', meta: values.softwareVersion ? `${values.softwareVersion.register} · ${values.softwareVersion.type}` : '当前设备响应' },
     ];
+    return items.filter(item => item.value);
   }
 
   function renderService(runtime = runtimeSession()) {
@@ -146,12 +156,12 @@
       ? runtime.frames.filter(item => item.source === 'device')
       : [];
     const faultState = globalThis.LinkbusFaultUiModel.buildFaultState({ entries, protocol: family, profile, frames: runtimeFrames });
-    const identities = identityItems(runtime, rows);
+    const identities = identityItems(runtime, family);
+    const identitySemantics = new Set(['protocolVersion', 'manufacturer', 'manufacturerCode', 'model', 'hardwareModel', 'customerModel', 'softwareVersion']);
+    const valueRows = rows.filter(row => !identitySemantics.has(row.semantic) && !/故障|fault/i.test(`${row.field} ${row.register} ${row.note}`));
     $('serviceSummary').innerHTML = `<div class="service-status"><b class="${frame ? 'status-ok' : ''}">${frame ? '已汇总真实设备响应' : '协议库诊断视图'}</b><span>${names[family]} · ${protocols[family].detail}</span><small>${frame ? `${frame.time} · 真实设备数据` : `${definitions.length} 条当前协议定义`}</small></div><div class="service-summary-stat"><strong>${faultState.activeCount}</strong><span>当前故障项</span></div><div class="service-summary-stat"><strong>${unknown.length}</strong><span>不支持 / 未定义</span></div><div class="service-summary-stat"><strong>${faultState.items.length}</strong><span>协议故障项</span></div>`;
-    $('serviceValues').innerHTML = identities.map(item => `<div class="service-row service-identity"><span>${item.label}</span><b>${item.value}</b><small>${item.note}</small></div>`).join('') + rows.filter(row => !/故障|fault/i.test(`${row.field} ${row.register} ${row.note}`)).map(row => `<div class="service-row"><span>${row.field || row.note}</span><b>${row.value}</b><small>${row.register} · ${row.type}</small></div>`).join('');
+    $('serviceValues').innerHTML = identities.map(item => `<article class="service-value-capsule identity-value"><span>${escapeHtml(item.label)}</span><b>${escapeHtml(item.value)}</b><small>${escapeHtml(item.meta)}</small></article>`).join('') + valueRows.map(row => `<article class="service-value-capsule"><span>${escapeHtml(row.field || row.note)}</span><b>${escapeHtml(row.value)}</b><small>${escapeHtml(row.register)} · ${escapeHtml(row.type)}</small></article>`).join('');
     $('serviceFindings').innerHTML = faultState.items.map(item => `<article class="fault-capsule ${item.active ? 'active-fault' : ''}" data-fault-key="${escapeHtml(item.key)}"><header><span class="fault-lamp"></span><b>${escapeHtml(item.name)}</b><strong>${item.active ? escapeHtml(item.value) : '正常'}</strong></header>${item.active ? `<div class="fault-frame"><span>故障帧</span><code>${escapeHtml(item.frameHex || '—')}</code></div>` : `<small>${escapeHtml(item.source)}</small>`}</article>`).join('') || '<div class="fault-empty"><b>当前协议没有可追溯的故障定义</b><span>不推测协议库未定义的问题。</span></div>';
-    $('serviceEvidence').innerHTML = definitions.slice(0, 24).map(row => `<button class="service-evidence" data-query="${row.address}" data-profile="${row.profileId}"><b>${row.id} · ${row.field}</b><span>${row.profile} · ${row.address}</span><small>${row.source} · ${row.status === 'source-confirmed' ? '文档确认' : '待实机验证'} · 实机：${row.hardware}</small></button>`).join('') || '<p class="empty">没有关联的协议来源记录。</p>';
-    $('serviceEvidence').querySelectorAll('.service-evidence').forEach(button => button.addEventListener('click', () => openLibrary(button.dataset.query, button.dataset.profile)));
   }
 
   function openLibrary(query, profile) {

@@ -55,9 +55,7 @@ test('index.html can render when opened directly from the file system', async ()
     await page.waitForTimeout(500);
 
     assert.equal(await page.locator('#metrics > div').count(), 4);
-    assert.equal(await page.locator('#deviceIdentity').count(), 1);
-    assert.equal(await page.locator('#deviceIdentity').isHidden(), true);
-    assert.deepEqual(await page.locator('#deviceIdentityItems dt').allInnerTexts(), []);
+    assert.equal(await page.locator('#deviceIdentity').count(), 0);
     assert.equal(await page.locator('#frameList .frame').count(), 0);
     assert.match(await page.locator('#frameList').innerText(), /设备未连接，请连接设备/);
     assert.doesNotMatch(await page.locator('#frameList').innerText(), /演示帧/);
@@ -190,11 +188,8 @@ test('index.html can render when opened directly from the file system', async ()
     assert.doesNotMatch(await page.locator('#serviceSummary').innerText(), /模拟诊断|演示数据|样例响应/);
     assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /0x006B|演示响应/);
     assert.equal(await page.locator('#serviceWriteButton').isDisabled(), true);
-    assert.equal(await page.locator('#serviceValues .service-identity').count(), 4);
-    assert.match(await page.locator('#serviceValues').innerText(), /协议版本/);
-    assert.match(await page.locator('#serviceValues').innerText(), /厂商/);
-    assert.match(await page.locator('#serviceValues').innerText(), /型号/);
-    assert.match(await page.locator('#serviceValues').innerText(), /软件版本/);
+    assert.equal(await page.locator('#serviceValues .service-value-capsule').count(), 0);
+    assert.equal(await page.locator('#serviceEvidence').count(), 0);
     assert.equal(await page.getByRole('heading', { name: '故障状态' }).count(), 1);
     assert.equal(await page.locator('#serviceFindings .fault-capsule').count() > 0, true);
     assert.equal(await page.locator('#serviceFindings .fault-capsule').first().evaluate(element => element.getBoundingClientRect().width >= 180), true);
@@ -477,7 +472,7 @@ test('five pages discard TB production session evidence when production selector
           upgradeTransaction: state.upgradeTransaction, upgradeTransactions: state.upgradeTransactions,
           evidence: state.evidence,
         },
-        live: `${text('frameList')} ${text('parseRows')} ${text('deviceIdentity')} ${text('metrics')}`,
+        live: `${text('frameList')} ${text('parseRows')} ${text('metrics')}`,
         debug: `${text('debugFrames')} ${text('debugDetectedProfile')} ${text('parameterEditorPanel')} ${text('firmwareUpgradePanel')}`,
         service: text('serviceView'),
         library: `${text('protocolLibrary')} ${text('libraryFrameDock')}`,
@@ -702,7 +697,7 @@ test('live parser has no duplicate accumulated identity summary', async () => {
   assert.doesNotMatch(source, /identity-summary|当前设备信息汇总|累计解析|buildIdentitySummaryRows/);
 });
 
-test('connected live view fits 1440x900 and scrolls only inside frame panes', async () => {
+test('connected live view fits 1440x900 without the removed identity strip', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -720,11 +715,7 @@ test('connected live view fits 1440x900 and scrolls only inside frame panes', as
     });
     await page.locator('#protocol').selectOption('tb');
     await page.evaluate(() => globalThis.__runHardwarePoll());
-    await page.waitForFunction(() => !document.querySelector('#deviceIdentity').hidden);
-
-    assert.deepEqual(await page.locator('#deviceIdentityItems dt').allInnerTexts(), [
-      '设备类型', '厂商', '软件版本', '硬件版本', '设备序列号', '硬件型号', '客户型号',
-    ]);
+    assert.equal(await page.locator('#deviceIdentity').count(), 0);
     const layout = await page.evaluate(() => {
       const live = document.querySelector('#liveView').getBoundingClientRect();
       const workspace = document.querySelector('#liveView .workspace').getBoundingClientRect();
@@ -743,6 +734,37 @@ test('connected live view fits 1440x900 and scrolls only inside frame panes', as
     assert.equal(layout.workspaceHeight >= 220, true, JSON.stringify(layout));
     assert.match(layout.frameOverflow, /auto|scroll/);
     assert.match(layout.parseOverflow, /auto|scroll/);
+  } finally { await browser.close(); }
+});
+
+test('Taibite service values use protocol conversions and capsule cards', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(appUrl);
+    await page.locator('#protocol').selectOption('tb');
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM8', connectedAt: 100 });
+      globalThis.LinkbusRuntime.publish({
+        deviceState: { protocol: 'tb', values: {
+          manufacturer: { semantic: 'manufacturer', field: '制造厂信息', value: 'sine-power-20b03', register: '0xA005..0xA00C', type: 'ASCII · 16 bytes' },
+          model: { semantic: 'model', field: '型号', value: '0x0D1B', register: '0xA015', type: 'Uint16 · BE' },
+          hardwareModel: { semantic: 'hardwareModel', field: '硬件型号', value: '0x0D', register: '0xA015.hi', type: 'Uint8' },
+          customerModel: { semantic: 'customerModel', field: '客户型号', value: '0x1B', register: '0xA015.lo', type: 'Uint8' },
+          softwareVersion: { semantic: 'softwareVersion', field: '软件版本', value: 'V1.0.4.0', register: '0xA002..0xA003', type: 'Uint32' },
+        }, rows: [] },
+        device: { manufacturer: 'sine-power-20b03', model: '0x0D1B', hardwareModel: '0x0D', customerModel: '0x1B', softwareVersion: 'V1.0.4.0' },
+      });
+    });
+    await page.locator('[data-view="service"]').click();
+    const cards = page.locator('#serviceValues .service-value-capsule');
+    assert.equal(await cards.count(), 4);
+    assert.match(await cards.nth(0).innerText(), /协议版本[\s\S]*V1\.1\.10/);
+    assert.match(await cards.nth(1).innerText(), /厂商[\s\S]*sine-power-20b03/);
+    assert.match(await cards.nth(2).innerText(), /型号[\s\S]*硬件 0x0D[\s\S]*客户 0x1B[\s\S]*原始值 0x0D1B/);
+    assert.match(await cards.nth(3).innerText(), /软件版本[\s\S]*V1\.0\.4\.0/);
+    assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /0x4400/);
+    assert.equal(await page.locator('#serviceEvidence').count(), 0);
   } finally { await browser.close(); }
 });
 
