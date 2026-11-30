@@ -842,6 +842,49 @@ test('Taibite service values use protocol conversions and capsule cards', async 
   } finally { await browser.close(); }
 });
 
+test('OBD status shows only recent deduplicated rolling values in eight wide-screen columns', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 900 } });
+    await page.goto(appUrl);
+    await page.locator('#protocol').selectOption('tb');
+    await page.evaluate(() => {
+      const rows = [
+        { register: '0xA005', type: 'ASCII', field: '制造厂信息', value: 'sine-power-20b03', semantic: 'manufacturer', timestamp: 200000 },
+        { register: '0xA301', type: 'Uint16', field: '剩余里程', value: '38 km', semantic: 'remainingRange', timestamp: 100000 },
+        { register: '0xA303.hi', type: 'Uint8', field: 'BMS SOC', value: '61%', semantic: 'soc', timestamp: 180000 },
+        { register: '0xB207.hi', type: 'Uint8', field: 'BMS SOC', value: '79%', semantic: 'soc', timestamp: 200000 },
+        { register: '0xA310', type: 'Enum', field: '启动模式', value: '助力启动', semantic: 'startupMode', timestamp: 190000 },
+        { register: '0xB210', type: 'Enum', field: '启动模式', value: '零启动', semantic: 'startupMode', timestamp: 199000 },
+        { register: '0xA103', type: '计算值', field: '实时速度', value: '18.6 km/h', semantic: 'speed', timestamp: 198000 },
+        { register: '0xA399', type: 'Uint16', field: '未支持状态', value: '不支持', semantic: 'unsupportedState', timestamp: 199000 },
+        { register: '0xA398', type: 'Uint16', field: '空状态', value: '', semantic: 'emptyState', timestamp: 199000 },
+      ];
+      globalThis.LinkbusRuntime.publish({
+        deviceState: {
+          protocol: 'tb',
+          values: { manufacturer: rows[0], soc: rows[3], startupMode: rows[5], speed: rows[6] },
+          registers: Object.fromEntries(rows.map(row => [row.register, row])),
+          rows,
+          updatedAt: 200000,
+        },
+        device: { manufacturer: 'sine-power-20b03' },
+      });
+    });
+    await page.locator('[data-view="service"]').click();
+
+    assert.equal(await page.locator('#serviceView h2').first().innerText(), 'OBD状态');
+    assert.equal(await page.locator('#serviceCombinedGrid').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 8);
+    assert.match(await page.locator('#serviceValues').innerText(), /厂商[\s\S]*赛盈/);
+    assert.equal(await page.locator('#serviceValues .service-value-capsule').filter({ hasText: 'BMS SOC' }).count(), 1);
+    assert.match(await page.locator('#serviceValues .service-value-capsule').filter({ hasText: 'BMS SOC' }).innerText(), /79%/);
+    assert.equal(await page.locator('#serviceValues .service-value-capsule').filter({ hasText: '启动模式' }).count(), 1);
+    assert.match(await page.locator('#serviceValues .service-value-capsule').filter({ hasText: '启动模式' }).innerText(), /零启动/);
+    assert.match(await page.locator('#serviceValues').innerText(), /实时速度[\s\S]*18\.6 km\/h/);
+    assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /38 km|61%|助力启动|未支持状态|空状态/);
+  } finally { await browser.close(); }
+});
+
 test('four live metric cards keep every text line centered', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {

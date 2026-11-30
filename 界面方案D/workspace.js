@@ -211,6 +211,34 @@
     });
   }
 
+  function recentServiceRows(rows, identitySemantics) {
+    const candidates = rows.filter(row => {
+      if (identitySemantics.has(row.semantic)) return false;
+      if (/故障|fault/i.test(`${row.field} ${row.register} ${row.note}`)) return false;
+      const value = String(row.value ?? '').trim();
+      if (!value) return false;
+      return !/^(?:—|-|未读取|等待|暂无|不支持|未定义)(?:$|[\s.。…:：])/.test(value);
+    });
+    const timestamps = candidates.map(row => Number(row.timestamp)).filter(timestamp => Number.isFinite(timestamp) && timestamp > 0);
+    const newestTimestamp = timestamps.length ? Math.max(...timestamps) : 0;
+    const rollingRows = newestTimestamp
+      ? candidates.filter(row => {
+        const timestamp = Number(row.timestamp);
+        return Number.isFinite(timestamp) && timestamp >= newestTimestamp - 60000;
+      })
+      : candidates;
+    const latestByMeaning = new Map();
+    rollingRows.forEach((row, index) => {
+      const semantic = String(row.semantic || '').trim().toLowerCase();
+      const fallback = String(row.field || row.note || row.register || index).trim().toLowerCase().replace(/\s+/g, ' ');
+      const key = semantic ? `semantic:${semantic}` : `field:${fallback}`;
+      const previous = latestByMeaning.get(key);
+      const timestamp = Number(row.timestamp) || 0;
+      if (!previous || timestamp >= previous.timestamp) latestByMeaning.set(key, { row, index, timestamp });
+    });
+    return [...latestByMeaning.values()].sort((a, b) => a.index - b.index).map(item => item.row);
+  }
+
   function renderService(runtime = runtimeSession()) {
     const family = sessionProtocol(runtime);
     const frame = runtime.latestFrame?.source === 'device' ? runtime.latestFrame : null;
@@ -225,7 +253,7 @@
     const activeFaults = faultState.items.filter(item => item.active);
     const identities = identityItems(runtime, family);
     const identitySemantics = new Set(['deviceType', 'protocolVersion', 'manufacturer', 'manufacturerCode', 'model', 'hardwareModel', 'customerModel', 'softwareVersion', 'hardwareVersion', 'serialNumber']);
-    const valueRows = rows.filter(row => !identitySemantics.has(row.semantic) && !/故障|fault/i.test(`${row.field} ${row.register} ${row.note}`));
+    const valueRows = recentServiceRows(rows, identitySemantics);
     $('serviceSummary').innerHTML = `<div class="service-status"><b class="${frame ? 'status-ok' : ''}">${frame ? '已汇总真实设备响应' : '协议库诊断视图'}</b><span>${names[family]} · ${protocols[family].detail}</span><small>${frame ? `${frame.time} · 真实设备数据` : `${definitions.length} 条当前协议定义`}</small></div><div class="service-summary-stat"><strong>${faultState.activeCount}</strong><span>当前故障项</span></div><div class="service-summary-stat"><strong>${unknown.length}</strong><span>不支持 / 未定义</span></div><div class="service-summary-stat"><strong>${faultState.items.length}</strong><span>协议故障项</span></div>`;
     const communication = runtime.connected === true && runtimeFrames.length
       ? [{ key: 'runtime:communication', label: '通信', value: '通信正常', meta: `${runtimeFrames[runtimeFrames.length - 1]?.time || ''} · 真实设备报文`, semantic: 'communication', kind: 'value' }]

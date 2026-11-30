@@ -191,7 +191,7 @@
 }
 
 .service-values-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-auto-rows: 94px;
   gap: 9px;
 }
@@ -274,19 +274,25 @@
   margin: 4px 0 3px !important;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1599px) {
   .service-values-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .service-values-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .service-value-capsule {
     border-radius: 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .service-values-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -301,7 +307,7 @@
 }
 
 #serviceCombinedGrid.service-values-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-auto-rows: minmax(94px, auto);
 }
 
@@ -347,13 +353,19 @@
   font-weight: 750;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1599px) {
+  #serviceCombinedGrid.service-values-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
   #serviceCombinedGrid.service-values-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 560px) {
   #serviceCombinedGrid.service-values-grid {
     grid-template-columns: 1fr;
   }
