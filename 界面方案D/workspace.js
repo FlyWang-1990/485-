@@ -122,7 +122,11 @@
   function identityItems(runtime, family) {
     const values = runtime.deviceState?.values || {};
     const device = runtime.device || runtime.identity || runtime.deviceIdentity || {};
-    const value = key => values[key]?.value || device[key] || '';
+    const value = key => {
+      const raw = values[key]?.value || device[key] || '';
+      if (family === 'tb' && key === 'manufacturer' && /^sine-power(?:-|$)/i.test(String(raw))) return '赛盈';
+      return raw;
+    };
     const protocolVersion = family === 'tb' ? protocolVersionFromDetail(protocols[family].detail) : value('protocolVersion');
     const model = family === 'tb' && (value('hardwareModel') || value('customerModel'))
       ? `硬件 ${value('hardwareModel') || '未读取'} · 客户 ${value('customerModel') || '未读取'}`

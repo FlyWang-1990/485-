@@ -810,7 +810,8 @@ test('Taibite service values use protocol conversions and capsule cards', async 
     await page.locator('[data-view="service"]').click();
     const cards = page.locator('#serviceValues .service-value-capsule');
     assert.equal(await cards.count(), 4);
-    assert.match(await cards.nth(0).innerText(), /厂商[\s\S]*sine-power-20b03/);
+    assert.match(await cards.nth(0).innerText(), /厂商[\s\S]*赛盈/);
+    assert.doesNotMatch(await cards.nth(0).innerText(), /sine-power-20b03/);
     assert.match(await cards.nth(1).innerText(), /型号[\s\S]*硬件 0x0D[\s\S]*客户 0x1B[\s\S]*原始值 0x0D1B/);
     assert.match(await cards.nth(2).innerText(), /软件版本[\s\S]*V1\.0\.4\.0/);
     assert.match(await cards.nth(3).innerText(), /协议版本[\s\S]*V1\.1\.10/);
@@ -824,6 +825,21 @@ test('Taibite service values use protocol conversions and capsule cards', async 
     assert.equal(await page.locator('#serviceValues .service-value-capsule').last().getAttribute('data-service-card'), firstKey);
     assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /0x4400/);
     assert.equal(await page.locator('#serviceEvidence').count(), 0);
+  } finally { await browser.close(); }
+});
+
+test('four live metric cards keep every text line centered', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(appUrl);
+    const alignment = await page.locator('#metrics .metric-pill').evaluateAll(cards => cards.map(card => ({
+      textAlign: getComputedStyle(card).textAlign,
+      justifyItems: getComputedStyle(card).justifyItems,
+      children: [...card.children].map(child => getComputedStyle(child).textAlign),
+    })));
+    assert.equal(alignment.length, 4);
+    assert.equal(alignment.every(card => card.textAlign === 'center' && card.justifyItems === 'center' && card.children.every(value => value === 'center')), true, JSON.stringify(alignment));
   } finally { await browser.close(); }
 });
 

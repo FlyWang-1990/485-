@@ -158,7 +158,8 @@ test('decodes the real TB-110 A000 identity block from the supplied capture', ()
   assert.equal(result.rows.find(row => row.semantic === 'deviceType')?.value, 'MC (04)');
   assert.equal(result.rows.find(row => row.semantic === 'softwareVersion')?.value, 'V1.0.9.0');
   assert.equal(result.rows.find(row => row.semantic === 'hardwareVersion')?.value, 'V1.0');
-  assert.equal(result.rows.find(row => row.semantic === 'manufacturer')?.value, 'sine-power-20b03');
+  assert.equal(result.rows.find(row => row.semantic === 'manufacturer')?.value, '赛盈');
+  assert.equal(result.rows.find(row => row.semantic === 'manufacturer')?.rawValue, 'sine-power-20b03');
   assert.equal(result.rows.find(row => row.semantic === 'serialNumber')?.value, '2021-21-09-00010');
   assert.equal(result.rows.find(row => row.semantic === 'model')?.value, '0x0D1B');
   assert.equal(result.rows.find(row => row.semantic === 'hardwareModel')?.value, '0x0D');

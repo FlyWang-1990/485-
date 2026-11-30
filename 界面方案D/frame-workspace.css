@@ -249,6 +249,27 @@
   background: #fffaf0;
 }
 
+.metrics > .metric-pill {
+  display: grid;
+  grid-auto-flow: row;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+}
+
+.metrics > .metric-pill > span,
+.metrics > .metric-pill > b,
+.metrics > .metric-pill > small,
+.metrics > .metric-pill > em {
+  width: 100%;
+  margin-inline: 0;
+  text-align: center;
+}
+
+.metrics > .metric-pill > b {
+  margin: 4px 0 3px !important;
+}
+
 @media (max-width: 1400px) {
   .service-values-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

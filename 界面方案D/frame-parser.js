@@ -146,6 +146,7 @@
     const asciiAt = (address, count) => String.fromCharCode(...bytesAt(address, count)).replace(/\0+$/g, '').trim();
     const tbManufacturer = value => {
       const names = { '01': '晶汇', '02': '高标', '03': '松正', '04': '浩悦', '05': '赛盈', '06': '未定义', '07': '金丰' };
+      if (/^sine-power(?:-|$)/i.test(value)) return '赛盈';
       return names[value] ? `${value} ${names[value]}` : value;
     };
     if (contains(0xA000, 2)) {
@@ -161,7 +162,10 @@
       const word = wordAt(0xA004);
       rows.push({ register: '0xA004', type: 'Uint8×2 · 版本字节', value: `V${word >> 8}.${word & 0xFF}`, rawValue: String(word), field: '硬件版本', semantic: 'hardwareVersion', note: '硬件主版本.次版本' });
     }
-    if (contains(0xA005, 8)) rows.push({ register: '0xA005..0xA00C', type: 'ASCII · 16 bytes', value: tbManufacturer(asciiAt(0xA005, 8)), field: '制造厂信息', semantic: 'manufacturer', note: '控制器返回的制造厂字符串或厂商序号' });
+    if (contains(0xA005, 8)) {
+      const manufacturerRaw = asciiAt(0xA005, 8);
+      rows.push({ register: '0xA005..0xA00C', type: 'ASCII · 16 bytes', value: tbManufacturer(manufacturerRaw), rawValue: manufacturerRaw, field: '制造厂信息', semantic: 'manufacturer', note: '控制器返回的制造厂字符串或厂商序号' });
+    }
     if (contains(0xA00D, 8)) rows.push({ register: '0xA00D..0xA014', type: 'ASCII · 16 bytes', value: asciiAt(0xA00D, 8), field: '设备序列号', semantic: 'serialNumber', note: '从机设备 SN' });
     if (contains(0xA015)) {
       const word = wordAt(0xA015);
