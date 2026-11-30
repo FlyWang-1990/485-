@@ -20,7 +20,7 @@
   let batchWaitingForNext = false;
   let lastBatchDeviceKey = '';
   const integratedTargetBaud = { 'vehicle-control': '9600', 'electronic-control': '115200' };
-  const dockStates = new Map(['service', 'library', 'report'].map(name => [name, { direction: 'all', paused: false, frozen: [], cutoff: 0, selected: -1 }]));
+  const dockStates = new Map(['debug', 'service', 'library', 'report'].map(name => [name, { direction: 'all', paused: false, frozen: [], cutoff: 0 }]));
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   let runtimeContextKey = '';
 
@@ -53,7 +53,6 @@
       dock.paused = false;
       dock.frozen = [];
       dock.cutoff = 0;
-      dock.selected = -1;
     }
   }
 
@@ -111,27 +110,9 @@
   }
 
   function renderDebug(runtime = runtimeSession()) {
-    const family = sessionProtocol(runtime);
-    const frames = runtime.protocol === family && Array.isArray(runtime.frames) ? runtime.frames.filter(frame => frame.source === 'device') : [];
-    const direction = $('debugDirection').value;
-    const shown = frames.map((frame, index) => ({ ...frame, index })).filter(frame => direction === 'all' || frame.dir === direction);
-    $('debugFrames').innerHTML = shown.map(frame => `<button class="frame debug-frame ${frame.index === selected ? 'selected' : ''}" data-index="${frame.index}"><time>${frame.time}</time><b class="${frame.dir.toLowerCase()}">${frame.dir}</b><code>${frame.hex}</code><span>${frame.label}</span></button>`).join('') || '<p class="empty">当前筛选条件下没有报文。</p>';
-    $('debugFrames').querySelectorAll('.debug-frame').forEach(button => button.addEventListener('click', () => { selected = Number(button.dataset.index); renderDebug(); }));
-    if (selected >= frames.length) selected = Math.max(0, frames.length - 1);
-    const frame = frames[selected];
-    const rows = frame?.rows || [];
     const detected = runtime.detectedProfile || runtime.profile || '';
-    $('debugProfileBadge').textContent = detected || '自动识别中';
     $('debugDetectedProfile').textContent = detected || '等待真实帧';
-    $('debugParseState').textContent = frame ? `${frame.dir} · ${frame.checksum || '真实采集'}` : '等待真实报文';
-    $('debugRawHex').textContent = frame?.hex || '—';
-    $('debugParseRows').innerHTML = rows.map(row => `<button class="debug-reg-row" data-query="${row.register}"><code>${row.register}</code><span>${row.type}</span><b>${row.value}</b><small>${row.note}</small></button>`).join('') || '<p class="empty">选择一帧查看解析字段。</p>';
-    const query = $('debugSearch').value.trim().toLowerCase();
-    const matches = entries.filter(row => row.protocol === family && (!detected || row.profileId === detected) && (!query || Object.values(row).join(' ').toLowerCase().includes(query)));
-    $('debugRegistryCount').textContent = `${matches.length} 条字段 · ${detected || '当前协议全部候选'}`;
-    $('debugRegistryRows').innerHTML = matches.slice(0, 80).map(row => `<button class="debug-reg-row" data-query="${row.address}"><code>${row.address}</code><span>${row.id}</span><b>${row.field}</b><small>${row.access} · ${row.status === 'source-confirmed' ? '文档确认' : '待实机确认'} · ${row.source}</small></button>`).join('') || '<p class="empty">当前 Profile 没有匹配的字段。</p>';
-    document.querySelectorAll('.debug-reg-row').forEach(button => button.addEventListener('dblclick', () => openLibrary(button.dataset.query)));
-    if ($('debugAutoScroll').checked && !paused) $('debugFrames').scrollTop = $('debugFrames').scrollHeight;
+    renderPageFrameDock('debug', runtime);
   }
 
   function protocolVersionFromDetail(detail = '') {
@@ -147,12 +128,78 @@
       ? `硬件 ${value('hardwareModel') || '未读取'} · 客户 ${value('customerModel') || '未读取'}`
       : value('model');
     const items = [
-      { key: 'protocolVersion', label: '协议版本', value: protocolVersion, meta: family === 'tb' ? `当前协议库 · ${protocols[family].detail}` : values.protocolVersion ? `${values.protocolVersion.register} · ${values.protocolVersion.type}` : '当前设备响应' },
+      { key: 'deviceType', label: '设备类型', value: value('deviceType'), meta: values.deviceType ? `${values.deviceType.register} · ${values.deviceType.type}` : '当前设备身份' },
       { key: 'manufacturer', label: '厂商', value: value('manufacturer'), meta: values.manufacturer ? `${values.manufacturer.register} · ${values.manufacturer.type}` : '当前设备身份' },
       { key: 'model', label: '型号', value: model, meta: family === 'tb' ? `0xA015 · 原始值 ${value('model') || '未读取'}` : values.model ? `${values.model.register} · ${values.model.type}` : '当前设备身份' },
       { key: 'softwareVersion', label: '软件版本', value: value('softwareVersion') || device.firmwareVersion || device.firmware || '', meta: values.softwareVersion ? `${values.softwareVersion.register} · ${values.softwareVersion.type}` : '当前设备响应' },
+      { key: 'hardwareVersion', label: '硬件版本', value: value('hardwareVersion'), meta: values.hardwareVersion ? `${values.hardwareVersion.register} · ${values.hardwareVersion.type}` : '当前设备响应' },
+      { key: 'serialNumber', label: '设备序列号', value: value('serialNumber'), meta: values.serialNumber ? `${values.serialNumber.register} · ${values.serialNumber.type}` : '当前设备身份' },
+      { key: 'protocolVersion', label: '协议版本', value: protocolVersion, meta: family === 'tb' ? `当前协议库 · ${protocols[family].detail}` : values.protocolVersion ? `${values.protocolVersion.register} · ${values.protocolVersion.type}` : '当前设备响应' },
     ];
     return items.filter(item => item.value);
+  }
+
+  const serviceFieldOrder = ['通信', '剩余里程', '防载人', '骑行电流', '启动方式', 'SOC', '骑行模式', 'MOS 温度', '限速值', '轮径'];
+
+  function serviceFieldRank(item) {
+    const text = `${item.label} ${item.semantic || ''}`;
+    const tests = [
+      /通信/,
+      /剩余里程/,
+      /防载人|passengerProtection/,
+      /骑行电流|current/,
+      /启动方式|启动模式/,
+      /SOC|soc/,
+      /骑行模式|车辆工作模式/,
+      /MOS\s*温度/,
+      /限速值|车辆最大速度/,
+      /轮径|wheelDiameter/,
+    ];
+    const index = tests.findIndex(test => test.test(text));
+    return index < 0 ? serviceFieldOrder.length : index;
+  }
+
+  function orderedServiceCards(items, family) {
+    let saved = [];
+    try { saved = JSON.parse(read(`linkbus.serviceCardOrder.${family}`, '[]')); } catch {}
+    const positions = new Map(Array.isArray(saved) ? saved.map((key, index) => [key, index]) : []);
+    return items.map((item, index) => ({ ...item, sourceIndex: index })).sort((a, b) => {
+      const aSaved = positions.has(a.key) ? positions.get(a.key) : Number.MAX_SAFE_INTEGER;
+      const bSaved = positions.has(b.key) ? positions.get(b.key) : Number.MAX_SAFE_INTEGER;
+      if (aSaved !== bSaved) return aSaved - bSaved;
+      if (a.kind !== b.kind) return a.kind === 'identity' ? -1 : 1;
+      if (a.kind === 'value') {
+        const rank = serviceFieldRank(a) - serviceFieldRank(b);
+        if (rank) return rank;
+      }
+      return a.sourceIndex - b.sourceIndex;
+    });
+  }
+
+  function bindServiceCardOrdering(family) {
+    const cards = [...$('serviceValues').querySelectorAll('[data-service-card]')];
+    cards.forEach(card => {
+      card.addEventListener('dragstart', event => {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', card.dataset.serviceCard);
+        card.classList.add('dragging');
+      });
+      card.addEventListener('dragend', () => card.classList.remove('dragging'));
+      card.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; });
+      card.addEventListener('drop', event => {
+        event.preventDefault();
+        const sourceKey = event.dataTransfer.getData('text/plain');
+        const targetKey = card.dataset.serviceCard;
+        if (!sourceKey || sourceKey === targetKey) return;
+        const order = cards.map(item => item.dataset.serviceCard);
+        const sourceIndex = order.indexOf(sourceKey);
+        const targetIndex = order.indexOf(targetKey);
+        if (sourceIndex < 0 || targetIndex < 0) return;
+        order.splice(targetIndex, 0, order.splice(sourceIndex, 1)[0]);
+        write(`linkbus.serviceCardOrder.${family}`, JSON.stringify(order));
+        renderService();
+      });
+    });
   }
 
   function renderService(runtime = runtimeSession()) {
@@ -167,10 +214,19 @@
       : [];
     const faultState = globalThis.LinkbusFaultUiModel.buildFaultState({ entries, protocol: family, profile, frames: runtimeFrames });
     const identities = identityItems(runtime, family);
-    const identitySemantics = new Set(['protocolVersion', 'manufacturer', 'manufacturerCode', 'model', 'hardwareModel', 'customerModel', 'softwareVersion']);
+    const identitySemantics = new Set(['deviceType', 'protocolVersion', 'manufacturer', 'manufacturerCode', 'model', 'hardwareModel', 'customerModel', 'softwareVersion', 'hardwareVersion', 'serialNumber']);
     const valueRows = rows.filter(row => !identitySemantics.has(row.semantic) && !/故障|fault/i.test(`${row.field} ${row.register} ${row.note}`));
     $('serviceSummary').innerHTML = `<div class="service-status"><b class="${frame ? 'status-ok' : ''}">${frame ? '已汇总真实设备响应' : '协议库诊断视图'}</b><span>${names[family]} · ${protocols[family].detail}</span><small>${frame ? `${frame.time} · 真实设备数据` : `${definitions.length} 条当前协议定义`}</small></div><div class="service-summary-stat"><strong>${faultState.activeCount}</strong><span>当前故障项</span></div><div class="service-summary-stat"><strong>${unknown.length}</strong><span>不支持 / 未定义</span></div><div class="service-summary-stat"><strong>${faultState.items.length}</strong><span>协议故障项</span></div>`;
-    $('serviceValues').innerHTML = identities.map(item => `<article class="service-value-capsule identity-value"><span>${escapeHtml(item.label)}</span><b>${escapeHtml(item.value)}</b><small>${escapeHtml(item.meta)}</small></article>`).join('') + valueRows.map(row => `<article class="service-value-capsule"><span>${escapeHtml(row.field || row.note)}</span><b>${escapeHtml(row.value)}</b><small>${escapeHtml(row.register)} · ${escapeHtml(row.type)}</small></article>`).join('');
+    const communication = runtime.connected === true && runtimeFrames.length
+      ? [{ key: 'runtime:communication', label: '通信', value: '通信正常', meta: `${runtimeFrames[runtimeFrames.length - 1]?.time || ''} · 真实设备报文`, semantic: 'communication', kind: 'value' }]
+      : [];
+    const cards = orderedServiceCards([
+      ...identities.map(item => ({ ...item, key: `identity:${item.key}`, kind: 'identity' })),
+      ...communication,
+      ...valueRows.map((row, index) => ({ key: `value:${row.semantic || row.register || index}:${row.field || row.note || index}`, label: row.field || row.note, value: row.value, meta: `${row.register} · ${row.type}`, semantic: row.semantic || '', kind: 'value' })),
+    ], family);
+    $('serviceValues').innerHTML = cards.map(item => `<article class="service-value-capsule ${item.kind === 'identity' ? 'identity-value' : ''}" data-service-card="${escapeHtml(item.key)}" draggable="true"><span>${escapeHtml(item.label)}</span><b>${escapeHtml(item.value)}</b><small>${escapeHtml(item.meta)}</small></article>`).join('');
+    bindServiceCardOrdering(family);
     $('serviceFindings').innerHTML = faultState.items.map(item => `<article class="fault-capsule ${item.active ? 'active-fault' : ''}" data-fault-key="${escapeHtml(item.key)}"><header><span class="fault-lamp"></span><b>${escapeHtml(item.name)}</b><strong>${item.active ? escapeHtml(item.value) : '正常'}</strong></header>${item.active ? `<div class="fault-frame"><span>故障帧</span><code>${escapeHtml(item.frameHex || '—')}</code></div>` : `<small>${escapeHtml(item.source)}</small>`}</article>`).join('') || '<div class="fault-empty"><b>当前协议没有可追溯的故障定义</b><span>不推测协议库未定义的问题。</span></div>';
   }
 
@@ -621,18 +677,18 @@
     const liveFrames = Array.isArray(runtime.frames) ? runtime.frames.filter(frame => !frame.hidden && frame.ts >= dock.cutoff) : [];
     const sourceFrames = dock.paused ? dock.frozen : liveFrames;
     const filtered = sourceFrames.filter(frame => dock.direction === 'all' || frame.dir === dock.direction);
-    if (dock.selected < 0 || dock.selected >= filtered.length) dock.selected = Math.max(0, filtered.length - 1);
-    const selectedFrame = filtered[dock.selected] || null;
-    root.innerHTML = `<header><div><span>PAGE FRAME STREAM</span><h2>报文读取与解析</h2></div><div class="page-frame-actions"><select data-dock-direction aria-label="报文方向"><option value="all">全部</option><option value="TX">TX</option><option value="RX">RX</option></select><button data-dock-pause>${dock.paused ? '继续' : '暂停'}</button><button data-dock-export>导出</button><button data-dock-clear>清空</button></div></header><div class="page-frame-grid"><section class="page-frame-list">${filtered.map((frame, index) => `<button class="page-frame-row ${index === dock.selected ? 'selected' : ''}" data-dock-frame="${index}"><time>${escapeHtml(frame.time)}</time><b class="${frame.dir.toLowerCase()}">${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code></button>`).join('') || '<p class="empty">当前协议暂无报文记录。</p>'}</section><section class="page-parse-list">${selectedFrame?.rows?.length ? selectedFrame.rows.map(row => `<div><code>${escapeHtml(row.register)}</code><span>${escapeHtml(row.type)}</span><b>${escapeHtml(row.value)}</b><small>${escapeHtml(row.note)}</small></div>`).join('') : `<p class="empty">${escapeHtml(selectedFrame?.notice || '选择报文后显示协议解析结果。')}</p>`}</section></div>`;
-    filtered.forEach((frame, index) => {
-      if (frame.source === 'import') root.querySelector(`[data-dock-frame="${index}"]`)?.insertAdjacentHTML('beforeend', '<span class="frame-source">导入</span>');
-    });
-    root.querySelector('[data-dock-direction]').value = dock.direction;
-    root.querySelector('[data-dock-direction]').addEventListener('change', event => { dock.direction = event.target.value; dock.selected = -1; renderPageFrameDock(name); });
+    const directionButtons = [['all', '全部'], ['TX', 'TX'], ['RX', 'RX']]
+      .map(([value, label]) => `<button class="direction-button ${dock.direction === value ? 'selected' : ''}" data-dock-direction="${value}" aria-pressed="${dock.direction === value}">${label}</button>`).join('');
+    const parsedFrames = filtered.map(frame => {
+      const rows = Array.isArray(frame.rows) ? frame.rows : [];
+      return `<article class="page-parse-group direction-${String(frame.dir || '').toLowerCase()}"><header><time>${escapeHtml(frame.time)}</time><b>${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code></header>${rows.length ? rows.map(row => `<div class="page-parse-row"><code>${escapeHtml(row.register)}</code><span>${escapeHtml(row.type)}</span><b>${escapeHtml(row.value)}</b><small>${escapeHtml(row.note)}</small></div>`).join('') : `<p class="empty">${escapeHtml(frame.notice || '该报文暂无可显示的协议字段。')}</p>`}</article>`;
+    }).join('');
+    const rawFrames = filtered.map((frame, index) => `<div class="page-frame-row" data-dock-frame="${index}"><time>${escapeHtml(frame.time)}</time><b class="${String(frame.dir || '').toLowerCase()}">${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code>${frame.source === 'import' ? '<span class="frame-source">导入</span>' : ''}</div>`).join('');
+    root.innerHTML = `<header><div><span>PAGE FRAME STREAM</span><h2>报文解析与读取</h2></div><div class="page-frame-actions"><div class="direction-buttons" role="group" aria-label="报文方向">${directionButtons}</div><button data-dock-pause>${dock.paused ? '继续' : '暂停'}</button><button data-dock-export>导出</button><button data-dock-clear>清空</button></div></header><div class="page-frame-grid"><section class="page-parse-list" data-column="parsed"><div class="page-column-heading"><b>报文解析</b><span>按当前运行协议实时转换</span></div>${parsedFrames || '<p class="empty">当前协议暂无解析数据。</p>'}</section><section class="page-frame-list" data-column="raw"><div class="page-column-heading"><b>报文读取</b><span>设备原始收发数据</span></div>${rawFrames || '<p class="empty">当前协议暂无报文记录。</p>'}</section></div>`;
+    root.querySelectorAll('[data-dock-direction]').forEach(button => button.addEventListener('click', () => { dock.direction = button.dataset.dockDirection; renderPageFrameDock(name); }));
     root.querySelector('[data-dock-pause]').addEventListener('click', () => { dock.paused = !dock.paused; dock.frozen = dock.paused ? liveFrames.slice() : []; renderPageFrameDock(name); });
     root.querySelector('[data-dock-export]').addEventListener('click', () => exportDockFrames(name, filtered));
-    root.querySelector('[data-dock-clear]').addEventListener('click', () => { dock.cutoff = Math.max(Date.now(), ...liveFrames.map(frame => Number(frame.ts) + 1)); dock.frozen = []; dock.selected = -1; renderPageFrameDock(name); });
-    root.querySelectorAll('[data-dock-frame]').forEach(button => button.addEventListener('click', () => { dock.selected = Number(button.dataset.dockFrame); renderPageFrameDock(name); }));
+    root.querySelector('[data-dock-clear]').addEventListener('click', () => { dock.cutoff = Math.max(Date.now(), ...liveFrames.map(frame => Number(frame.ts) + 1)); dock.frozen = []; renderPageFrameDock(name); });
     root.querySelectorAll('.page-frame-list,.page-parse-list').forEach(panel => panel.addEventListener('dblclick', () => root.classList.toggle('expanded')));
     if (!dock.paused) requestAnimationFrame(() => root.querySelectorAll('.page-frame-list,.page-parse-list').forEach(panel => { panel.scrollTop = panel.scrollHeight; }));
   }
@@ -668,28 +724,6 @@
   $('debugProtocol').addEventListener('change', event => syncProtocol(event.target.value));
   $('serviceProtocol').addEventListener('change', event => syncProtocol(event.target.value));
   $('debugProfile').addEventListener('change', () => { renderDebug(); renderService(); renderOperations(); });
-  $('debugDirection').addEventListener('change', () => renderDebug());
-  $('debugSearch').addEventListener('input', () => renderDebug());
-  $('debugAutoScroll').addEventListener('change', () => renderDebug());
-  $('debugPauseButton').addEventListener('click', event => {
-    paused = !paused;
-    event.currentTarget.textContent = paused ? '继续' : '暂停';
-    $('debugFrames').classList.toggle('paused', paused);
-  });
-  $('debugReadButton').addEventListener('click', () => {
-    const runtime = globalThis.LinkbusRuntime?.getState?.() || {};
-    selected = Math.max(0, (runtime.frames?.length || 1) - 1);
-    $('debugDirection').value = 'all';
-    renderDebug();
-    renderService();
-  });
-  $('debugExportButton').addEventListener('click', () => $('exportFramesButton').click());
-  $('debugOpenLibraryButton').addEventListener('click', () => {
-    const runtime = globalThis.LinkbusRuntime?.getState?.() || {};
-    const frame = runtime.frames?.[selected];
-    const first = frame?.rows?.[0];
-    openLibrary(first?.register || '');
-  });
   $('serviceRefreshButton').addEventListener('click', () => renderService());
   $('serviceExportButton').addEventListener('click', exportDiagnosis);
   $('parameterEditorTab').addEventListener('click', () => { operationTab = 'editor'; renderOperations(); });

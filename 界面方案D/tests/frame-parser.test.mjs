@@ -165,6 +165,14 @@ test('decodes the real TB-110 A000 identity block from the supplied capture', ()
   assert.equal(result.rows.find(row => row.semantic === 'customerModel')?.value, '0x1B');
 });
 
+test('maps a two-digit TB manufacturer sequence while preserving normal ASCII names', () => {
+  const result = parseLiveResponse('tb', '', Uint8Array.from([
+    0x04, 0x03, 0x10, 0x30, 0x35, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC9, 0x96,
+  ]), { address: 0x04, functionCode: 3, start: 0xA005, count: 8 });
+  assert.equal(result.rows.find(row => row.semantic === 'manufacturer')?.value, '05 赛盈');
+});
+
 test('decodes the real TB-110 A304 controller voltage', () => {
   const result = parseLiveResponse('tb', '', Uint8Array.from([0x04, 0x03, 0x04, 0x00, 0x00, 0xC9, 0x03, 0xB9, 0x62]), {
     address: 0x04, functionCode: 3, start: 0xA304, count: 2,

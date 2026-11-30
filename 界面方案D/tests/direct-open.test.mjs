@@ -136,7 +136,7 @@ test('index.html can render when opened directly from the file system', async ()
 
     await page.getByRole('button', { name: '研发调试' }).click();
     assert.equal(await page.locator('#debugView').isVisible(), true);
-    assert.equal(await page.locator('#debugFrames .frame').count(), 0);
+    assert.equal(await page.locator('#debugFrameDock [data-dock-frame]').count(), 0);
     assert.equal(await page.locator('#debugRuntimeState').count(), 0);
     assert.equal(await page.locator('#debugWriteButton').isDisabled(), true);
     assert.equal(await page.getByRole('tab', { name: '参数修改' }).count(), 1);
@@ -169,13 +169,12 @@ test('index.html can render when opened directly from the file system', async ()
     assert.match(await page.locator('#firmwareExecutionGate').innerText(), /真实通信|升级定义|身份/);
     await page.locator('#debugProtocol').selectOption('om');
     assert.equal(await page.locator('#protocol').inputValue(), 'om');
-    assert.equal(await page.locator('#debugFrames .frame').count(), 0);
+    assert.equal(await page.locator('#debugFrameDock [data-dock-frame]').count(), 0);
     assert.equal(await page.locator('#libraryProtocol').inputValue(), 'om');
     assert.equal(await page.locator('#serviceProtocol').inputValue(), 'om');
     assert.equal(await page.getByRole('tab', { name: '参数审计' }).count(), 0);
     assert.equal(await page.getByRole('tab', { name: '升级审计' }).count(), 0);
-    await page.locator('#debugReadButton').click();
-    assert.doesNotMatch(await page.locator('#debugFrames').innerText(), /模拟|演示/);
+    assert.doesNotMatch(await page.locator('#debugFrameDock').innerText(), /模拟|演示/);
     await page.reload();
     assert.equal(await page.locator('#protocol').inputValue(), 'om');
     assert.equal(await page.locator('#libraryProtocol').inputValue(), 'om');
@@ -280,7 +279,7 @@ test('runtime state carries real frames across live, debug, and service views', 
   } finally { await browser.close(); }
 });
 
-test('debug controls rerender the current TB runtime instead of treating DOM events as sessions', async () => {
+test('debug frame controls filter the current TB runtime without changing session context', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
     const page = await browser.newPage();
@@ -296,16 +295,12 @@ test('debug controls rerender the current TB runtime instead of treating DOM eve
       });
       document.querySelector('[data-view="debug"]').click();
     });
-    for (const action of [
-      () => page.locator('#debugDirection').selectOption('RX'),
-      () => page.locator('#debugSearch').fill('A101'),
-      () => page.locator('#debugAutoScroll').uncheck(),
-    ]) {
-      await action();
-      assert.equal(await page.locator('#debugProtocol').inputValue(), 'tb');
-      assert.match(await page.locator('#debugFrames').innerText(), /TB-CONTROL-EVENT/);
-      assert.match(await page.locator('#debugRegistryRows').innerText(), /TB-110|A101/);
-    }
+    const dock = page.locator('#debugFrameDock');
+    await dock.locator('[data-dock-direction="RX"]').click();
+    assert.equal(await page.locator('#debugProtocol').inputValue(), 'tb');
+    assert.match(await dock.innerText(), /04 03 02 00 79 74 66/);
+    await dock.locator('[data-dock-pause]').click();
+    assert.match(await dock.locator('[data-dock-pause]').innerText(), /继续/);
   } finally { await browser.close(); }
 });
 
@@ -422,7 +417,7 @@ test('five pages discard TB production session evidence when production selector
     await page.locator('[data-view="live"]').click();
     assert.equal(await page.locator('#protocol').inputValue(), 'tb');
     await page.locator('[data-view="debug"]').click();
-    assert.equal(await page.locator('#debugFrames .frame').count(), 1);
+    assert.equal(await page.locator('#debugFrameDock [data-dock-frame]').count(), 1);
     await page.evaluate(() => {
       const input = document.querySelector('#parameterEditorRows input[data-parameter-id]');
       input.value = 'TB-PARAM-DRAFT-41';
@@ -473,7 +468,7 @@ test('five pages discard TB production session evidence when production selector
           evidence: state.evidence,
         },
         live: `${text('frameList')} ${text('parseRows')} ${text('metrics')}`,
-        debug: `${text('debugFrames')} ${text('debugDetectedProfile')} ${text('parameterEditorPanel')} ${text('firmwareUpgradePanel')}`,
+        debug: `${text('debugFrameDock')} ${text('debugDetectedProfile')} ${text('parameterEditorPanel')} ${text('firmwareUpgradePanel')}`,
         service: text('serviceView'),
         library: `${text('protocolLibrary')} ${text('libraryFrameDock')}`,
         report: text('placeholderView'),
@@ -815,12 +810,55 @@ test('Taibite service values use protocol conversions and capsule cards', async 
     await page.locator('[data-view="service"]').click();
     const cards = page.locator('#serviceValues .service-value-capsule');
     assert.equal(await cards.count(), 4);
-    assert.match(await cards.nth(0).innerText(), /协议版本[\s\S]*V1\.1\.10/);
-    assert.match(await cards.nth(1).innerText(), /厂商[\s\S]*sine-power-20b03/);
-    assert.match(await cards.nth(2).innerText(), /型号[\s\S]*硬件 0x0D[\s\S]*客户 0x1B[\s\S]*原始值 0x0D1B/);
-    assert.match(await cards.nth(3).innerText(), /软件版本[\s\S]*V1\.0\.4\.0/);
+    assert.match(await cards.nth(0).innerText(), /厂商[\s\S]*sine-power-20b03/);
+    assert.match(await cards.nth(1).innerText(), /型号[\s\S]*硬件 0x0D[\s\S]*客户 0x1B[\s\S]*原始值 0x0D1B/);
+    assert.match(await cards.nth(2).innerText(), /软件版本[\s\S]*V1\.0\.4\.0/);
+    assert.match(await cards.nth(3).innerText(), /协议版本[\s\S]*V1\.1\.10/);
+    assert.equal(await cards.evaluateAll(items => items.every(item => item.draggable)), true);
+    assert.equal(await page.locator('#serviceValues').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 2);
+    const firstKey = await cards.first().getAttribute('data-service-card');
+    await cards.first().dragTo(cards.last());
+    assert.equal(await page.locator('#serviceValues .service-value-capsule').last().getAttribute('data-service-card'), firstKey);
+    await page.locator('[data-view="live"]').click();
+    await page.locator('[data-view="service"]').click();
+    assert.equal(await page.locator('#serviceValues .service-value-capsule').last().getAttribute('data-service-card'), firstKey);
     assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /0x4400/);
     assert.equal(await page.locator('#serviceEvidence').count(), 0);
+  } finally { await browser.close(); }
+});
+
+test('debug and service use parsed-left raw-right frame workspaces with direct direction buttons', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(appUrl);
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'tb' });
+      const connectionGeneration = globalThis.LinkbusRuntime.getState().connectionGeneration;
+      globalThis.LinkbusRuntime.publish({
+        protocol: 'tb',
+        connectionGeneration,
+        frames: [
+          { ts: 100, time: '10:00:00', dir: 'TX', hex: '04 03 A3 18 00 01 26 1C', source: 'device', protocol: 'tb', connectionGeneration, checksum: 'CRC16 通过', rows: [{ register: '0xA318', type: 'Uint16', value: '请求', note: '读取请求' }] },
+          { ts: 110, time: '10:00:01', dir: 'RX', hex: '04 03 02 A3 00 0C B4', source: 'device', protocol: 'tb', connectionGeneration, checksum: 'CRC16 通过', rows: [{ register: '0xA318', type: 'Bitfield', value: '0xA300', note: '车辆状态' }] },
+        ],
+      });
+    });
+
+    for (const view of ['debug', 'service']) {
+      await page.locator(`[data-view="${view}"]`).click();
+      const dock = page.locator(`#${view}FrameDock`);
+      assert.equal(await dock.locator('select[data-dock-direction]').count(), 0);
+      assert.deepEqual(await dock.locator('[data-dock-direction]').allTextContents(), ['全部', 'TX', 'RX']);
+      assert.equal(await dock.locator('.page-frame-grid > :first-child').getAttribute('data-column'), 'parsed');
+      assert.equal(await dock.locator('.page-frame-grid > :nth-child(2)').getAttribute('data-column'), 'raw');
+      assert.match(await dock.locator('[data-column="parsed"]').innerText(), /0xA318/);
+      assert.match(await dock.locator('[data-column="raw"]').innerText(), /04 03 02 A3 00 0C B4/);
+      await dock.locator('[data-dock-direction="TX"]').click();
+      assert.match(await dock.locator('[data-column="raw"]').innerText(), /04 03 A3 18 00 01 26 1C/);
+      assert.doesNotMatch(await dock.locator('[data-column="raw"]').innerText(), /04 03 02 A3 00 0C B4/);
+      assert.doesNotMatch(await dock.locator('[data-column="parsed"]').innerText(), /车辆状态/);
+    }
   } finally { await browser.close(); }
 });
 
