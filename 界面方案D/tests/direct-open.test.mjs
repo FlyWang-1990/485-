@@ -828,7 +828,7 @@ test('Taibite service values use protocol conversions and capsule cards', async 
     assert.match(await cards.nth(3).innerText(), /协议版本[\s\S]*V1\.1\.10/);
     assert.equal(await cards.evaluateAll(items => items.every(item => item.draggable)), true);
     assert.equal(await page.locator('#serviceValues .service-value-capsule > small').count(), 0);
-    assert.equal(await page.locator('#serviceCombinedGrid').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 4);
+    assert.equal(await page.locator('#serviceCombinedGrid').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 8);
     assert.equal(await page.locator('#serviceFindings .fault-capsule > small').count(), 0);
     assert.equal(await page.locator('#serviceFindings .fault-capsule').count(), 0);
     const firstKey = await cards.first().getAttribute('data-service-card');

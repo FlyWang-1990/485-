@@ -274,12 +274,6 @@
   margin: 4px 0 3px !important;
 }
 
-@media (max-width: 1599px) {
-  .service-values-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 900px) {
   .service-values-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -351,12 +345,6 @@
 .page-parse-list .page-parse-row.fault-byte-active small {
   color: #c71914 !important;
   font-weight: 750;
-}
-
-@media (max-width: 1599px) {
-  #serviceCombinedGrid.service-values-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 900px) {
