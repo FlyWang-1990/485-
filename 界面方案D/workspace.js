@@ -168,14 +168,10 @@
     return index < 0 ? serviceFieldOrder.length : index;
   }
 
-  function orderedServiceCards(items, family) {
+  function orderedServiceCards(items, family, contextKey) {
     let saved = [];
     try { saved = JSON.parse(read(`linkbus.serviceCardOrder.${family}`, '[]')); } catch {}
-    const positions = new Map(Array.isArray(saved) ? saved.map((key, index) => [key, index]) : []);
-    return items.map((item, index) => ({ ...item, sourceIndex: index })).sort((a, b) => {
-      const aSaved = positions.has(a.key) ? positions.get(a.key) : Number.MAX_SAFE_INTEGER;
-      const bSaved = positions.has(b.key) ? positions.get(b.key) : Number.MAX_SAFE_INTEGER;
-      if (aSaved !== bSaved) return aSaved - bSaved;
+    const ranked = items.map((item, index) => ({ ...item, sourceIndex: index })).sort((a, b) => {
       if (a.kind !== b.kind) return a.kind === 'identity' ? -1 : 1;
       if (a.kind === 'value') {
         const rank = serviceFieldRank(a) - serviceFieldRank(b);
@@ -185,6 +181,24 @@
       }
       return a.sourceIndex - b.sourceIndex;
     });
+    const itemByKey = new Map(ranked.map(item => [item.key, item]));
+    const existing = $('serviceValues').dataset.serviceContext === contextKey
+      ? [...$('serviceValues').children].map(card => card.dataset.serviceCard)
+      : [];
+    const preferred = Array.isArray(saved) && saved.some(key => itemByKey.has(key)) ? saved : existing;
+    const ordered = [];
+    preferred.forEach(key => {
+      const item = itemByKey.get(key);
+      if (!item) return;
+      ordered.push(item);
+      itemByKey.delete(key);
+    });
+    ranked.forEach(item => {
+      if (!itemByKey.has(item.key)) return;
+      ordered.push(item);
+      itemByKey.delete(item.key);
+    });
+    return ordered;
   }
 
   function bindServiceCardOrdering(family) {
@@ -204,7 +218,8 @@
         const sourceKey = event.dataTransfer.getData('text/plain');
         const targetKey = card.dataset.serviceCard;
         if (!sourceKey || sourceKey === targetKey) return;
-        const order = cards.map(item => item.dataset.serviceCard);
+        const currentCards = [...$('serviceValues').querySelectorAll('[data-service-card]')];
+        const order = currentCards.map(item => item.dataset.serviceCard);
         const sourceIndex = order.indexOf(sourceKey);
         const targetIndex = order.indexOf(targetKey);
         if (sourceIndex < 0 || targetIndex < 0) return;
@@ -235,8 +250,12 @@
     return [...latestByMeaning.values()].sort((a, b) => a.index - b.index).map(item => item.row);
   }
 
-  function renderServiceValueCards(cards) {
+  function renderServiceValueCards(cards, contextKey) {
     const container = $('serviceValues');
+    if (container.dataset.serviceContext !== contextKey) {
+      container.replaceChildren();
+      container.dataset.serviceContext = contextKey;
+    }
     const existing = new Map([...container.children].map(card => [card.dataset.serviceCard, card]));
     cards.forEach((item, index) => {
       let card = existing.get(item.key);
@@ -253,7 +272,13 @@
       if (current !== card) container.insertBefore(card, current || null);
       existing.delete(item.key);
     });
-    existing.forEach(card => card.remove());
+  }
+
+  function serviceValueKey(row, index) {
+    const semantic = String(row.semantic || '').trim().toLowerCase();
+    if (semantic) return `value:semantic:${semantic}`;
+    const field = String(row.field || row.note || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    return field ? `value:field:${field}` : `value:register:${row.register || index}`;
   }
 
   function renderService(runtime = runtimeSession()) {
@@ -275,12 +300,13 @@
     const communication = runtime.connected === true && runtimeFrames.length
       ? [{ key: 'runtime:communication', label: '通信', value: '通信正常', meta: `${runtimeFrames[runtimeFrames.length - 1]?.time || ''} · 真实设备报文`, semantic: 'communication', kind: 'value' }]
       : [];
+    const serviceContext = `${family}|${runtime.connectionGeneration ?? 0}|${runtime.connected === true ? 'connected' : 'offline'}`;
     const cards = orderedServiceCards([
       ...identities.map(item => ({ ...item, key: `identity:${item.key}`, kind: 'identity' })),
       ...communication,
-      ...valueRows.map((row, index) => ({ key: `value:${row.semantic || row.register || index}:${row.field || row.note || index}`, label: row.field || row.note, value: row.value, meta: `${row.register} · ${row.type}`, semantic: row.semantic || '', kind: 'value' })),
-    ], family);
-    renderServiceValueCards(cards);
+      ...valueRows.map((row, index) => ({ key: serviceValueKey(row, index), label: row.field || row.note, value: row.value, meta: `${row.register} · ${row.type}`, semantic: row.semantic || '', kind: 'value' })),
+    ], family, serviceContext);
+    renderServiceValueCards(cards, serviceContext);
     bindServiceCardOrdering(family);
     $('serviceFindings').innerHTML = activeFaults.map(item => `<article class="fault-capsule active-fault" data-fault-key="${escapeHtml(item.key)}"><header><span class="fault-lamp"></span><b>${escapeHtml(item.name)}</b><strong>${escapeHtml(item.value)}</strong></header><div class="fault-frame"><span>故障帧</span><code>${escapeHtml(item.frameHex || '—')}</code></div></article>`).join('');
   }

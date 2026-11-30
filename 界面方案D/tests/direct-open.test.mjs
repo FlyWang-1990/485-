@@ -894,32 +894,40 @@ test('OBD cards retain nodes and positions while polling updates different regis
     await page.locator('#protocol').selectOption('tb');
     await page.evaluate(() => {
       const rows = [
-        { register: '0xA301', type: 'Uint16', field: '剩余里程', value: '38 km', semantic: 'remainingRange', timestamp: 100000 },
-        { register: '0xA390', type: 'Enum', field: 'Alpha 状态', value: '开启', semantic: 'alphaState', timestamp: 100000 },
-        { register: '0xA391', type: 'Enum', field: 'Beta 状态', value: '正常', semantic: 'betaState', timestamp: 100000 },
+        { register: '0xA390', type: 'Enum', field: '启动模式', value: '零启动', timestamp: 100000 },
+        { register: '0xA391', type: 'Enum', field: 'Beta 状态', value: '正常', timestamp: 100000 },
       ];
       globalThis.LinkbusRuntime.publish({ deviceState: { protocol: 'tb', values: {}, registers: {}, rows, updatedAt: 100000 } });
     });
     await page.locator('[data-view="service"]').click();
     const initialKeys = await page.locator('#serviceValues .service-value-capsule').evaluateAll(cards => cards.map(card => card.dataset.serviceCard));
     await page.evaluate(() => {
-      globalThis.__remainingRangeCard = document.querySelector('[data-service-card^="value:remainingRange:"]');
+      const cards = [...document.querySelectorAll('#serviceValues .service-value-capsule')];
+      globalThis.__stableCards = cards;
+      globalThis.__stableRects = cards.map(card => ({ left: card.getBoundingClientRect().left, top: card.getBoundingClientRect().top }));
       const rows = [
-        { register: '0xA391', type: 'Enum', field: 'Beta 状态', value: '警告', semantic: 'betaState', timestamp: 200001 },
-        { register: '0xA390', type: 'Enum', field: 'Alpha 状态', value: '开启', semantic: 'alphaState', timestamp: 100000 },
+        { register: '0xB391', type: 'Enum', field: 'Beta 状态', value: '警告', timestamp: 200001 },
+        { register: '0xB390', type: 'Enum', field: '启动模式', value: '非零启动', timestamp: 200001 },
         { register: '0xA301', type: 'Uint16', field: '剩余里程', value: '38 km', semantic: 'remainingRange', timestamp: 100000 },
       ];
       globalThis.LinkbusRuntime.publish({ deviceState: { protocol: 'tb', values: {}, registers: {}, rows, updatedAt: 200001 } });
     });
     const result = await page.evaluate(() => ({
-      sameNode: globalThis.__remainingRangeCard === document.querySelector('[data-service-card^="value:remainingRange:"]'),
+      sameNodes: globalThis.__stableCards.every((card, index) => card === document.querySelectorAll('#serviceValues .service-value-capsule')[index]),
+      samePositions: globalThis.__stableCards.every((card, index) => {
+        const rect = card.getBoundingClientRect();
+        return rect.left === globalThis.__stableRects[index].left && rect.top === globalThis.__stableRects[index].top;
+      }),
       keys: [...document.querySelectorAll('#serviceValues .service-value-capsule')].map(card => card.dataset.serviceCard),
       text: document.querySelector('#serviceValues').textContent,
     }));
-    assert.equal(result.sameNode, true);
-    assert.deepEqual(result.keys, initialKeys);
+    assert.equal(result.sameNodes, true);
+    assert.equal(result.samePositions, true);
+    assert.deepEqual(result.keys.slice(0, initialKeys.length), initialKeys);
+    assert.equal(result.keys.length, initialKeys.length + 1);
     assert.match(result.text, /剩余里程[\s\S]*38 km/);
     assert.match(result.text, /Beta 状态[\s\S]*警告/);
+    assert.match(result.text, /启动模式[\s\S]*非零启动/);
   } finally { await browser.close(); }
 });
 
