@@ -229,9 +229,9 @@
       ...communication,
       ...valueRows.map((row, index) => ({ key: `value:${row.semantic || row.register || index}:${row.field || row.note || index}`, label: row.field || row.note, value: row.value, meta: `${row.register} · ${row.type}`, semantic: row.semantic || '', kind: 'value' })),
     ], family);
-    $('serviceValues').innerHTML = cards.map(item => `<article class="service-value-capsule ${item.kind === 'identity' ? 'identity-value' : ''}" data-service-card="${escapeHtml(item.key)}" draggable="true"><span>${escapeHtml(item.label)}</span><b>${escapeHtml(item.value)}</b><small>${escapeHtml(item.meta)}</small></article>`).join('');
+    $('serviceValues').innerHTML = cards.map(item => `<article class="service-value-capsule ${item.kind === 'identity' ? 'identity-value' : ''}" data-service-card="${escapeHtml(item.key)}" draggable="true"><span>${escapeHtml(item.label)}</span><b>${escapeHtml(item.value)}</b></article>`).join('');
     bindServiceCardOrdering(family);
-    $('serviceFindings').innerHTML = faultState.items.map(item => `<article class="fault-capsule ${item.active ? 'active-fault' : ''}" data-fault-key="${escapeHtml(item.key)}"><header><span class="fault-lamp"></span><b>${escapeHtml(item.name)}</b><strong>${item.active ? escapeHtml(item.value) : '正常'}</strong></header>${item.active ? `<div class="fault-frame"><span>故障帧</span><code>${escapeHtml(item.frameHex || '—')}</code></div>` : `<small>${escapeHtml(item.source)}</small>`}</article>`).join('') || '<div class="fault-empty"><b>当前协议没有可追溯的故障定义</b><span>不推测协议库未定义的问题。</span></div>';
+    $('serviceFindings').innerHTML = faultState.items.map(item => `<article class="fault-capsule ${item.active ? 'active-fault' : ''}" data-fault-key="${escapeHtml(item.key)}"><header><span class="fault-lamp"></span><b>${escapeHtml(item.name)}</b><strong>${item.active ? escapeHtml(item.value) : '正常'}</strong></header>${item.active ? `<div class="fault-frame"><span>故障帧</span><code>${escapeHtml(item.frameHex || '—')}</code></div>` : ''}</article>`).join('') || '<div class="fault-empty"><b>当前协议没有可追溯的故障定义</b><span>不推测协议库未定义的问题。</span></div>';
   }
 
   function openLibrary(query, profile) {

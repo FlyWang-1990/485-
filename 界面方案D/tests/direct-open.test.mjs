@@ -191,7 +191,8 @@ test('index.html can render when opened directly from the file system', async ()
     assert.equal(await page.locator('#serviceEvidence').count(), 0);
     assert.equal(await page.getByRole('heading', { name: '故障状态' }).count(), 1);
     assert.equal(await page.locator('#serviceFindings .fault-capsule').count() > 0, true);
-    assert.equal(await page.locator('#serviceFindings .fault-capsule').first().evaluate(element => element.getBoundingClientRect().width >= 180), true);
+    assert.equal(await page.locator('#serviceFindings').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 4);
+    assert.equal(await page.locator('#serviceFindings .fault-capsule').first().evaluate(element => element.getBoundingClientRect().width >= 140), true);
     assert.equal((await page.locator('#serviceFindings').innerText()).includes('预留'), false);
     assert.doesNotMatch(await page.locator('#serviceFindings').innerText(), /bit\s*\d+/i);
     await page.locator('#serviceExportButton').click();
@@ -791,7 +792,7 @@ test('connected live view fits 1440x900 without the removed identity strip', asy
 test('Taibite service values use protocol conversions and capsule cards', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(appUrl);
     await page.locator('#protocol').selectOption('tb');
     await page.evaluate(() => {
@@ -812,11 +813,16 @@ test('Taibite service values use protocol conversions and capsule cards', async 
     assert.equal(await cards.count(), 4);
     assert.match(await cards.nth(0).innerText(), /厂商[\s\S]*赛盈/);
     assert.doesNotMatch(await cards.nth(0).innerText(), /sine-power-20b03/);
-    assert.match(await cards.nth(1).innerText(), /型号[\s\S]*硬件 0x0D[\s\S]*客户 0x1B[\s\S]*原始值 0x0D1B/);
+    assert.match(await cards.nth(1).innerText(), /型号[\s\S]*硬件 0x0D[\s\S]*客户 0x1B/);
+    assert.doesNotMatch(await cards.nth(1).innerText(), /原始值 0x0D1B/);
     assert.match(await cards.nth(2).innerText(), /软件版本[\s\S]*V1\.0\.4\.0/);
     assert.match(await cards.nth(3).innerText(), /协议版本[\s\S]*V1\.1\.10/);
     assert.equal(await cards.evaluateAll(items => items.every(item => item.draggable)), true);
-    assert.equal(await page.locator('#serviceValues').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 2);
+    assert.equal(await page.locator('#serviceValues .service-value-capsule > small').count(), 0);
+    assert.equal(await page.locator('#serviceValues').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 4);
+    assert.equal(await page.locator('#serviceFindings .fault-capsule > small').count(), 0);
+    assert.equal(await page.locator('#serviceFindings').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 4);
+    assert.equal(await page.locator('#serviceFindings .fault-capsule > header').evaluateAll(items => items.every(item => getComputedStyle(item).borderBottomWidth === '0px')), true);
     const firstKey = await cards.first().getAttribute('data-service-card');
     await cards.first().dragTo(cards.last());
     assert.equal(await page.locator('#serviceValues .service-value-capsule').last().getAttribute('data-service-card'), firstKey);
