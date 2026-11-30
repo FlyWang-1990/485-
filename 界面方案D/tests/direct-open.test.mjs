@@ -842,7 +842,7 @@ test('Taibite service values use protocol conversions and capsule cards', async 
   } finally { await browser.close(); }
 });
 
-test('OBD status shows only recent deduplicated rolling values in eight wide-screen columns', async () => {
+test('OBD status shows deduplicated received values in eight wide-screen columns', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 900 } });
@@ -881,7 +881,45 @@ test('OBD status shows only recent deduplicated rolling values in eight wide-scr
     assert.equal(await page.locator('#serviceValues .service-value-capsule').filter({ hasText: '启动模式' }).count(), 1);
     assert.match(await page.locator('#serviceValues .service-value-capsule').filter({ hasText: '启动模式' }).innerText(), /零启动/);
     assert.match(await page.locator('#serviceValues').innerText(), /实时速度[\s\S]*18\.6 km\/h/);
-    assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /38 km|61%|助力启动|未支持状态|空状态/);
+    assert.match(await page.locator('#serviceValues').innerText(), /剩余里程[\s\S]*38 km/);
+    assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /61%|助力启动|未支持状态|空状态/);
+  } finally { await browser.close(); }
+});
+
+test('OBD cards retain nodes and positions while polling updates different registers', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(appUrl);
+    await page.locator('#protocol').selectOption('tb');
+    await page.evaluate(() => {
+      const rows = [
+        { register: '0xA301', type: 'Uint16', field: '剩余里程', value: '38 km', semantic: 'remainingRange', timestamp: 100000 },
+        { register: '0xA390', type: 'Enum', field: 'Alpha 状态', value: '开启', semantic: 'alphaState', timestamp: 100000 },
+        { register: '0xA391', type: 'Enum', field: 'Beta 状态', value: '正常', semantic: 'betaState', timestamp: 100000 },
+      ];
+      globalThis.LinkbusRuntime.publish({ deviceState: { protocol: 'tb', values: {}, registers: {}, rows, updatedAt: 100000 } });
+    });
+    await page.locator('[data-view="service"]').click();
+    const initialKeys = await page.locator('#serviceValues .service-value-capsule').evaluateAll(cards => cards.map(card => card.dataset.serviceCard));
+    await page.evaluate(() => {
+      globalThis.__remainingRangeCard = document.querySelector('[data-service-card^="value:remainingRange:"]');
+      const rows = [
+        { register: '0xA391', type: 'Enum', field: 'Beta 状态', value: '警告', semantic: 'betaState', timestamp: 200001 },
+        { register: '0xA390', type: 'Enum', field: 'Alpha 状态', value: '开启', semantic: 'alphaState', timestamp: 100000 },
+        { register: '0xA301', type: 'Uint16', field: '剩余里程', value: '38 km', semantic: 'remainingRange', timestamp: 100000 },
+      ];
+      globalThis.LinkbusRuntime.publish({ deviceState: { protocol: 'tb', values: {}, registers: {}, rows, updatedAt: 200001 } });
+    });
+    const result = await page.evaluate(() => ({
+      sameNode: globalThis.__remainingRangeCard === document.querySelector('[data-service-card^="value:remainingRange:"]'),
+      keys: [...document.querySelectorAll('#serviceValues .service-value-capsule')].map(card => card.dataset.serviceCard),
+      text: document.querySelector('#serviceValues').textContent,
+    }));
+    assert.equal(result.sameNode, true);
+    assert.deepEqual(result.keys, initialKeys);
+    assert.match(result.text, /剩余里程[\s\S]*38 km/);
+    assert.match(result.text, /Beta 状态[\s\S]*警告/);
   } finally { await browser.close(); }
 });
 

@@ -180,6 +180,8 @@
       if (a.kind === 'value') {
         const rank = serviceFieldRank(a) - serviceFieldRank(b);
         if (rank) return rank;
+        const keyOrder = String(a.key).localeCompare(String(b.key), 'zh-CN');
+        if (keyOrder) return keyOrder;
       }
       return a.sourceIndex - b.sourceIndex;
     });
@@ -188,6 +190,8 @@
   function bindServiceCardOrdering(family) {
     const cards = [...$('serviceValues').querySelectorAll('[data-service-card]')];
     cards.forEach(card => {
+      if (card.dataset.orderingBound === 'true') return;
+      card.dataset.orderingBound = 'true';
       card.addEventListener('dragstart', event => {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', card.dataset.serviceCard);
@@ -219,16 +223,8 @@
       if (!value) return false;
       return !/^(?:—|-|未读取|等待|暂无|不支持|未定义)(?:$|[\s.。…:：])/.test(value);
     });
-    const timestamps = candidates.map(row => Number(row.timestamp)).filter(timestamp => Number.isFinite(timestamp) && timestamp > 0);
-    const newestTimestamp = timestamps.length ? Math.max(...timestamps) : 0;
-    const rollingRows = newestTimestamp
-      ? candidates.filter(row => {
-        const timestamp = Number(row.timestamp);
-        return Number.isFinite(timestamp) && timestamp >= newestTimestamp - 60000;
-      })
-      : candidates;
     const latestByMeaning = new Map();
-    rollingRows.forEach((row, index) => {
+    candidates.forEach((row, index) => {
       const semantic = String(row.semantic || '').trim().toLowerCase();
       const fallback = String(row.field || row.note || row.register || index).trim().toLowerCase().replace(/\s+/g, ' ');
       const key = semantic ? `semantic:${semantic}` : `field:${fallback}`;
@@ -237,6 +233,27 @@
       if (!previous || timestamp >= previous.timestamp) latestByMeaning.set(key, { row, index, timestamp });
     });
     return [...latestByMeaning.values()].sort((a, b) => a.index - b.index).map(item => item.row);
+  }
+
+  function renderServiceValueCards(cards) {
+    const container = $('serviceValues');
+    const existing = new Map([...container.children].map(card => [card.dataset.serviceCard, card]));
+    cards.forEach((item, index) => {
+      let card = existing.get(item.key);
+      if (!card) {
+        card = document.createElement('article');
+        card.append(document.createElement('span'), document.createElement('b'));
+      }
+      card.className = `service-value-capsule ${item.kind === 'identity' ? 'identity-value' : ''}`.trim();
+      card.dataset.serviceCard = item.key;
+      card.draggable = true;
+      card.children[0].textContent = item.label;
+      card.children[1].textContent = item.value;
+      const current = container.children[index];
+      if (current !== card) container.insertBefore(card, current || null);
+      existing.delete(item.key);
+    });
+    existing.forEach(card => card.remove());
   }
 
   function renderService(runtime = runtimeSession()) {
@@ -263,7 +280,7 @@
       ...communication,
       ...valueRows.map((row, index) => ({ key: `value:${row.semantic || row.register || index}:${row.field || row.note || index}`, label: row.field || row.note, value: row.value, meta: `${row.register} · ${row.type}`, semantic: row.semantic || '', kind: 'value' })),
     ], family);
-    $('serviceValues').innerHTML = cards.map(item => `<article class="service-value-capsule ${item.kind === 'identity' ? 'identity-value' : ''}" data-service-card="${escapeHtml(item.key)}" draggable="true"><span>${escapeHtml(item.label)}</span><b>${escapeHtml(item.value)}</b></article>`).join('');
+    renderServiceValueCards(cards);
     bindServiceCardOrdering(family);
     $('serviceFindings').innerHTML = activeFaults.map(item => `<article class="fault-capsule active-fault" data-fault-key="${escapeHtml(item.key)}"><header><span class="fault-lamp"></span><b>${escapeHtml(item.name)}</b><strong>${escapeHtml(item.value)}</strong></header><div class="fault-frame"><span>故障帧</span><code>${escapeHtml(item.frameHex || '—')}</code></div></article>`).join('');
   }
