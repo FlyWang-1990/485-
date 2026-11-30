@@ -119,6 +119,11 @@
     return String(detail).match(/(?:^|\s|·)(V[\d.]+)/i)?.[1] || '';
   }
 
+  function tbModelCode(value) {
+    const match = String(value || '').match(/^0x([0-9a-f]{2})$/i);
+    return match ? `${Number.parseInt(match[1], 16)}（0x${match[1].toUpperCase()}）` : String(value || '未读取');
+  }
+
   function identityItems(runtime, family) {
     const values = runtime.deviceState?.values || {};
     const device = runtime.device || runtime.identity || runtime.deviceIdentity || {};
@@ -129,7 +134,7 @@
     };
     const protocolVersion = family === 'tb' ? protocolVersionFromDetail(protocols[family].detail) : value('protocolVersion');
     const model = family === 'tb' && (value('hardwareModel') || value('customerModel'))
-      ? `硬件 ${value('hardwareModel') || '未读取'} · 客户 ${value('customerModel') || '未读取'}`
+      ? `硬件型号代码 ${tbModelCode(value('hardwareModel'))} · 客户型号代码 ${tbModelCode(value('customerModel'))}`
       : value('model');
     const items = [
       { key: 'deviceType', label: '设备类型', value: value('deviceType'), meta: values.deviceType ? `${values.deviceType.register} · ${values.deviceType.type}` : '当前设备身份' },
@@ -217,6 +222,7 @@
       ? runtime.frames.filter(item => item.source === 'device')
       : [];
     const faultState = globalThis.LinkbusFaultUiModel.buildFaultState({ entries, protocol: family, profile, frames: runtimeFrames });
+    const activeFaults = faultState.items.filter(item => item.active);
     const identities = identityItems(runtime, family);
     const identitySemantics = new Set(['deviceType', 'protocolVersion', 'manufacturer', 'manufacturerCode', 'model', 'hardwareModel', 'customerModel', 'softwareVersion', 'hardwareVersion', 'serialNumber']);
     const valueRows = rows.filter(row => !identitySemantics.has(row.semantic) && !/故障|fault/i.test(`${row.field} ${row.register} ${row.note}`));
@@ -231,7 +237,7 @@
     ], family);
     $('serviceValues').innerHTML = cards.map(item => `<article class="service-value-capsule ${item.kind === 'identity' ? 'identity-value' : ''}" data-service-card="${escapeHtml(item.key)}" draggable="true"><span>${escapeHtml(item.label)}</span><b>${escapeHtml(item.value)}</b></article>`).join('');
     bindServiceCardOrdering(family);
-    $('serviceFindings').innerHTML = faultState.items.map(item => `<article class="fault-capsule ${item.active ? 'active-fault' : ''}" data-fault-key="${escapeHtml(item.key)}"><header><span class="fault-lamp"></span><b>${escapeHtml(item.name)}</b><strong>${item.active ? escapeHtml(item.value) : '正常'}</strong></header>${item.active ? `<div class="fault-frame"><span>故障帧</span><code>${escapeHtml(item.frameHex || '—')}</code></div>` : ''}</article>`).join('') || '<div class="fault-empty"><b>当前协议没有可追溯的故障定义</b><span>不推测协议库未定义的问题。</span></div>';
+    $('serviceFindings').innerHTML = activeFaults.map(item => `<article class="fault-capsule active-fault" data-fault-key="${escapeHtml(item.key)}"><header><span class="fault-lamp"></span><b>${escapeHtml(item.name)}</b><strong>${escapeHtml(item.value)}</strong></header><div class="fault-frame"><span>故障帧</span><code>${escapeHtml(item.frameHex || '—')}</code></div></article>`).join('');
   }
 
   function openLibrary(query, profile) {
@@ -679,15 +685,22 @@
     if (!root) return;
     const dock = dockStates.get(name);
     const liveFrames = Array.isArray(runtime.frames) ? runtime.frames.filter(frame => !frame.hidden && frame.ts >= dock.cutoff) : [];
+    const family = sessionProtocol(runtime);
+    const profile = runtime.detectedProfile || runtime.profile || '';
+    const faultState = globalThis.LinkbusFaultUiModel.buildFaultState({ entries, protocol: family, profile, frames: liveFrames });
+    const activeFaults = faultState.items.filter(item => item.active);
+    const rowHasCurrentFault = row => globalThis.LinkbusFaultUiModel.rowIsActive(row) && activeFaults.some(item => globalThis.LinkbusFaultUiModel.rowMatchesFault(row, item));
+    const frameHasCurrentFault = frame => (frame.rows || []).some(rowHasCurrentFault);
     const sourceFrames = dock.paused ? dock.frozen : liveFrames;
     const filtered = sourceFrames.filter(frame => dock.direction === 'all' || frame.dir === dock.direction);
     const directionButtons = [['all', '全部'], ['TX', 'TX'], ['RX', 'RX']]
       .map(([value, label]) => `<button class="direction-button ${dock.direction === value ? 'selected' : ''}" data-dock-direction="${value}" aria-pressed="${dock.direction === value}">${label}</button>`).join('');
     const parsedFrames = filtered.map(frame => {
       const rows = Array.isArray(frame.rows) ? frame.rows : [];
-      return `<article class="page-parse-group direction-${String(frame.dir || '').toLowerCase()}"><header><time>${escapeHtml(frame.time)}</time><b>${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code></header>${rows.length ? rows.map(row => `<div class="page-parse-row"><code>${escapeHtml(row.register)}</code><span>${escapeHtml(row.type)}</span><b>${escapeHtml(row.value)}</b><small>${escapeHtml(row.note)}</small></div>`).join('') : `<p class="empty">${escapeHtml(frame.notice || '该报文暂无可显示的协议字段。')}</p>`}</article>`;
+      const frameFault = frameHasCurrentFault(frame);
+      return `<article class="page-parse-group direction-${String(frame.dir || '').toLowerCase()} ${frameFault ? 'fault-frame-active' : ''}"><header><time>${escapeHtml(frame.time)}</time><b>${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code></header>${rows.length ? rows.map(row => `<div class="page-parse-row ${rowHasCurrentFault(row) ? 'fault-byte-active' : ''}"><code>${escapeHtml(row.register)}</code><span>${escapeHtml(row.type)}</span><b>${escapeHtml(row.value)}</b><small>${escapeHtml(row.note)}</small></div>`).join('') : `<p class="empty">${escapeHtml(frame.notice || '该报文暂无可显示的协议字段。')}</p>`}</article>`;
     }).join('');
-    const rawFrames = filtered.map((frame, index) => `<div class="page-frame-row" data-dock-frame="${index}"><time>${escapeHtml(frame.time)}</time><b class="${String(frame.dir || '').toLowerCase()}">${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code>${frame.source === 'import' ? '<span class="frame-source">导入</span>' : ''}</div>`).join('');
+    const rawFrames = filtered.map((frame, index) => `<div class="page-frame-row ${frameHasCurrentFault(frame) ? 'fault-frame-active' : ''}" data-dock-frame="${index}"><time>${escapeHtml(frame.time)}</time><b class="${String(frame.dir || '').toLowerCase()}">${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code>${frame.source === 'import' ? '<span class="frame-source">导入</span>' : ''}</div>`).join('');
     root.innerHTML = `<header><div><span>PAGE FRAME STREAM</span><h2>报文解析与读取</h2></div><div class="page-frame-actions"><div class="direction-buttons" role="group" aria-label="报文方向">${directionButtons}</div><button data-dock-pause>${dock.paused ? '继续' : '暂停'}</button><button data-dock-export>导出</button><button data-dock-clear>清空</button></div></header><div class="page-frame-grid"><section class="page-parse-list" data-column="parsed"><div class="page-column-heading"><b>报文解析</b><span>按当前运行协议实时转换</span></div>${parsedFrames || '<p class="empty">当前协议暂无解析数据。</p>'}</section><section class="page-frame-list" data-column="raw"><div class="page-column-heading"><b>报文读取</b><span>设备原始收发数据</span></div>${rawFrames || '<p class="empty">当前协议暂无报文记录。</p>'}</section></div>`;
     root.querySelectorAll('[data-dock-direction]').forEach(button => button.addEventListener('click', () => { dock.direction = button.dataset.dockDirection; renderPageFrameDock(name); }));
     root.querySelector('[data-dock-pause]').addEventListener('click', () => { dock.paused = !dock.paused; dock.frozen = dock.paused ? liveFrames.slice() : []; renderPageFrameDock(name); });

@@ -63,9 +63,11 @@
       .map((frame, index) => ({ frame, index }))
       .filter(({ frame }) => !frame.hidden && (frame.source === 'device' || frame.source === 'import') && (frameDirection === 'all' || frame.dir === frameDirection))
       .slice(-FRAME_RENDER_LIMIT);
-    const faultCatalog = globalThis.LinkbusFaultUiModel.buildFaultCatalog(globalThis.LinkbusProtocolLibraryEntries || [], currentProtocol(), runtime.detectedProfile || '');
+    const faultState = globalThis.LinkbusFaultUiModel.buildFaultState({ entries: globalThis.LinkbusProtocolLibraryEntries || [], protocol: currentProtocol(), profile: runtime.detectedProfile || '', frames: sessionFrames });
+    const activeFaults = faultState.items.filter(item => item.active);
+    const frameHasCurrentFault = frame => (frame.rows || []).some(row => globalThis.LinkbusFaultUiModel.rowIsActive(row) && activeFaults.some(item => globalThis.LinkbusFaultUiModel.rowMatchesFault(row, item)));
     const groups = [['TX', visible.filter(({ frame }) => frame.dir === 'TX')], ['RX', visible.filter(({ frame }) => frame.dir === 'RX')]];
-    list.innerHTML = groups.filter(([, rows]) => rows.length).map(([direction, rows]) => `<section class="frame-group direction-${direction.toLowerCase()}"><h3>${direction === 'RX' ? '接收 RX' : '发送 TX'}<small>显示最近 ${rows.length} 条</small></h3>${rows.map(({ frame, index }) => { const fault = globalThis.LinkbusFaultUiModel.frameHasActiveFault(frame, faultCatalog); return `<button class="frame ${selectedFrame === frame ? 'selected' : ''} ${fault ? 'fault-frame-active' : ''}" data-frame-index="${index}" ${fault ? 'data-fault-frame="true"' : ''}><time>${escapeHtml(frame.time)}</time><b class="${frame.dir.toLowerCase()}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code>${frame.source === 'import' ? `<small class="frame-source">文件导入报文</small>` : ''}</button>`; }).join('')}</section>`).join('') || '<p class="empty">设备未连接，请连接设备</p>';
+    list.innerHTML = groups.filter(([, rows]) => rows.length).map(([direction, rows]) => `<section class="frame-group direction-${direction.toLowerCase()}"><h3>${direction === 'RX' ? '接收 RX' : '发送 TX'}<small>显示最近 ${rows.length} 条</small></h3>${rows.map(({ frame, index }) => { const fault = frameHasCurrentFault(frame); return `<button class="frame ${selectedFrame === frame ? 'selected' : ''} ${fault ? 'fault-frame-active' : ''}" data-frame-index="${index}" ${fault ? 'data-fault-frame="true"' : ''}><time>${escapeHtml(frame.time)}</time><b class="${frame.dir.toLowerCase()}">${frame.dir}</b><code>${escapeHtml(frame.hex)}</code>${frame.source === 'import' ? `<small class="frame-source">文件导入报文</small>` : ''}</button>`; }).join('')}</section>`).join('') || '<p class="empty">设备未连接，请连接设备</p>';
     const counts = sessionFrames.reduce((result, frame) => {
       if (frame.source === 'device' && frame.dir === 'TX') result.tx += 1;
       else if (frame.source === 'device' && frame.dir === 'RX') result.rx += 1;
@@ -80,7 +82,13 @@
   }
   function renderSelectedFrame() {
     const parserDirection = $('parserDirection').value;
-    const visible = globalThis.LinkbusLiveUiModel.recentParsedFrames(runtimeFrames(), currentProtocol(), parserDirection, PARSER_RENDER_LIMIT);
+    const sessionFrames = runtimeFrames();
+    const visible = globalThis.LinkbusLiveUiModel.recentParsedFrames(sessionFrames, currentProtocol(), parserDirection, PARSER_RENDER_LIMIT);
+    const runtime = runtimeSession();
+    const faultState = globalThis.LinkbusFaultUiModel.buildFaultState({ entries: globalThis.LinkbusProtocolLibraryEntries || [], protocol: currentProtocol(), profile: runtime.detectedProfile || '', frames: sessionFrames });
+    const activeFaults = faultState.items.filter(item => item.active);
+    const rowHasCurrentFault = row => globalThis.LinkbusFaultUiModel.rowIsActive(row) && activeFaults.some(item => globalThis.LinkbusFaultUiModel.rowMatchesFault(row, item));
+    const frameHasCurrentFault = frame => (frame.rows || []).some(rowHasCurrentFault);
     if (!visible.length) {
       $('parseRows').innerHTML = '<p class="empty">当前筛选条件下没有可解析报文。</p>';
       $('parseBasis').textContent = `${protocols[currentProtocol()].detail} · 当前协议库`;
@@ -97,6 +105,7 @@
     };
     $('parseRows').innerHTML = visible.map(frame => {
       const rows = frame.rows || [];
+      const frameFault = frameHasCurrentFault(frame);
       const title = frame.dir === 'TX' ? '发送 TX' : '接收 RX';
       const summary = [frame.time, frame.checksum, `${rows.length} 项`].filter(Boolean).join(' · ');
       const meta = frame.meta || {};
@@ -104,7 +113,7 @@
       const body = rows.length ? rows.map(row => {
         const parsedValue = row.type === 'Bit' && row.rawValue !== undefined ? row.rawValue : row.value;
         const rowKind = row.type === 'Bit' ? 'parse-bit-row' : row.type === '综合状态' ? 'parse-summary-row' : 'parse-register-row';
-        return `<div class="parse-row ${rowKind} tone-${escapeHtml(row.tone || 'normal')}"><code>${escapeHtml(row.bytes || row.register || '—')}</code><span>${escapeHtml(row.type || '—')}</span><span>${escapeHtml(row.unit || '~')}</span><span>${escapeHtml(row.field || row.register || '—')}</span><b>${escapeHtml(parsedValue ?? '—')}</b><strong>${escapeHtml(row.status || '—')}</strong><small>${escapeHtml(row.description || row.note || '—')}</small></div>`;
+        return `<div class="parse-row ${rowKind} tone-${escapeHtml(row.tone || 'normal')} ${rowHasCurrentFault(row) ? 'fault-byte-active' : ''}"><code>${escapeHtml(row.bytes || row.register || '—')}</code><span>${escapeHtml(row.type || '—')}</span><span>${escapeHtml(row.unit || '~')}</span><span>${escapeHtml(row.field || row.register || '—')}</span><b>${escapeHtml(parsedValue ?? '—')}</b><strong>${escapeHtml(row.status || '—')}</strong><small>${escapeHtml(row.description || row.note || '—')}</small></div>`;
       }).join('') : `<p class="empty">${escapeHtml(frame.notice || (frame.source === 'device' ? '已记录真实字节流；当前协议库暂不能确认字段映射。' : '当前协议库不能确认此报文的字段映射。'))}</p>`;
       const direction = frame.dir.toLowerCase();
       const checksumTone = /错误|无效|invalid/i.test(frame.checksum || '') ? 'checksum-error' : /通过|valid/i.test(frame.checksum || '') ? 'checksum-valid' : 'checksum-unknown';
@@ -114,10 +123,10 @@
         const operation = lineDirection === 'TX' ? '请求' : '响应';
         const protocolLabel = currentProtocol() === 'xa' ? '小安协议' : 'MODBUS';
         const detail = [meta.deviceAddress && `从机${meta.deviceAddress}`, meta.functionCode && `功能码${meta.functionCode}`].filter(Boolean).join(' · ');
-        return `<div class="parse-wire-line direction-${lineTone}" data-direction="${lineDirection}"><time>[${escapeHtml(frame.time)}]</time><b class="${lineTone}">${lineDirection}</b><span>${protocolLabel}${operation}${detail ? ` · ${escapeHtml(detail)}` : ''}</span><code>${escapeHtml(line.hex)}</code></div>`;
+        return `<div class="parse-wire-line direction-${lineTone} ${frameFault ? 'fault-frame-active' : ''}" data-direction="${lineDirection}"><time>[${escapeHtml(frame.time)}]</time><b class="${lineTone}">${lineDirection}</b><span>${protocolLabel}${operation}${detail ? ` · ${escapeHtml(detail)}` : ''}</span><code>${escapeHtml(line.hex)}</code></div>`;
       }).join('');
       const readRequestOnly = frame.dir === 'TX' && meta.functionCode === '0x03';
-      const group = readRequestOnly ? '' : `<section class="parse-group direction-${direction} ${checksumTone} ${frame === selectedFrame ? 'selected latest' : ''}"><h3><span>${escapeHtml(groupTitle)}</span><small>${escapeHtml(summary)}</small></h3>${columnHead}${body}</section>`;
+      const group = readRequestOnly ? '' : `<section class="parse-group direction-${direction} ${checksumTone} ${frameFault ? 'fault-frame-active' : ''} ${frame === selectedFrame ? 'selected latest' : ''}"><h3><span>${escapeHtml(groupTitle)}</span><small>${escapeHtml(summary)}</small></h3>${columnHead}${body}</section>`;
       return `<div class="parse-sequence">${raw}${group}</div>`;
     }).join('');
     const latest = visible.at(-1);

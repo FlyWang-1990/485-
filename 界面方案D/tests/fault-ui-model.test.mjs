@@ -62,6 +62,21 @@ test('unknown parsed active fault is appended instead of being discarded', () =>
   assert.equal(item?.source, '当前真实响应');
 });
 
+test('a later normal response clears an unknown active fault and its persistent frame marker', () => {
+  const active = {
+    hex: '5A 10 0A 20 01 00',
+    rows: [{ register: '0x20', type: 'Uint8', rawValue: '1', value: '控制器故障', field: '控制器故障', note: '故障码' }],
+  };
+  const cleared = {
+    hex: '5A 10 0A 20 00 00',
+    rows: [{ register: '0x20', type: 'Uint8', rawValue: '0', value: '正常', field: '控制器故障', note: '故障码' }],
+  };
+  const state = model.buildFaultState({ entries, protocol: 'om', profile: 'OM', frames: [active, cleared] });
+
+  assert.equal(state.activeCount, 0);
+  assert.deepEqual(state.activeFrameHexes, []);
+});
+
 test('ordinary enabled state bits are not reported as unknown faults', () => {
   const frame = {
     checksum: 'CRC 通过',
