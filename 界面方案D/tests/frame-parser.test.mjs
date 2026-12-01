@@ -282,10 +282,12 @@ test('decodes all confirmed fields carried by the live A300 display block', () =
   assert.equal(result.rows.find(row => row.semantic === 'voltage')?.value, '50.432 V');
   assert.equal(result.rows.find(row => row.semantic === 'voltage')?.rawValue, '50432');
   assert.equal(result.rows.find(row => row.field === '本地时区时间戳')?.rawValue, String(0x6B094B4E));
+  assert.equal(result.rows.find(row => row.field === '本地时区时间戳')?.value, '2026-11-27 17:20:14');
   assert.equal(result.rows.find(row => row.field === 'GPS定位状态')?.value, '从未定位');
   assert.equal(result.rows.find(row => row.field === '网络信号强度')?.value, '9');
   assert.equal(result.rows.find(row => row.field === '车辆业务状态')?.value, '不支持显示');
   assert.equal(result.rows.find(row => row.field === '剩余里程')?.value, '75 km');
+  assert.equal(result.rows.find(row => row.field === '电池剩余容量')?.value, '9.48 Ah（9480 mAh）');
 });
 
 test('defined TB registers replace raw fallback rows while undefined registers keep traceable raw values', () => {

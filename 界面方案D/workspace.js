@@ -231,12 +231,14 @@
   }
 
   function recentServiceRows(rows, identitySemantics) {
+    const transportFields = new Set(['从机地址', '功能码', '起始寄存器', '寄存器数量', '数据长度', '数据字节', 'CRC16', '写入确认']);
     const candidates = rows.filter(row => {
       if (identitySemantics.has(row.semantic)) return false;
+      if (transportFields.has(String(row.field || row.register || '').trim())) return false;
       if (/故障|fault/i.test(`${row.field} ${row.register} ${row.note}`)) return false;
       const value = String(row.value ?? '').trim();
       if (!value) return false;
-      return !/^(?:—|-|未读取|等待|暂无|不支持|未定义)(?:$|[\s.。…:：])/.test(value);
+      return !/^(?:—|-|未读取|等待|暂无|不支持(?:显示)?|未定义|未知)(?:$|[\s.。…:：/（(])/.test(value);
     });
     const latestByMeaning = new Map();
     candidates.forEach((row, index) => {
@@ -263,7 +265,14 @@
         card = document.createElement('article');
         card.append(document.createElement('span'), document.createElement('b'));
       }
-      card.className = `service-value-capsule ${item.kind === 'identity' ? 'identity-value' : ''}`.trim();
+      const toneText = `${item.label} ${item.value}`;
+      const palette = ['blue', 'green', 'amber', 'rose', 'cyan'];
+      const hash = [...String(item.key)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+      const tone = /故障|错误|失败|超重|已超载|告警|警告/.test(toneText) ? 'danger'
+        : /开启|允许|成功|正常|已连接|有效/.test(toneText) ? 'green'
+        : /关闭|禁用|未连接|未启用/.test(toneText) ? 'muted'
+        : palette[hash % palette.length];
+      card.className = `service-value-capsule service-tone-${tone} ${item.kind === 'identity' ? 'identity-value' : ''}`.trim();
       card.dataset.serviceCard = item.key;
       card.draggable = true;
       card.children[0].textContent = item.label;
@@ -272,6 +281,7 @@
       if (current !== card) container.insertBefore(card, current || null);
       existing.delete(item.key);
     });
+    existing.forEach(card => card.remove());
   }
 
   function serviceValueKey(row, index) {

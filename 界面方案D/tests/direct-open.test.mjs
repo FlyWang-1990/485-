@@ -858,6 +858,10 @@ test('OBD status shows deduplicated received values in eight wide-screen columns
         { register: '0xB210', type: 'Enum', field: '启动模式', value: '零启动', semantic: 'startupMode', timestamp: 199000 },
         { register: '0xA103', type: '计算值', field: '实时速度', value: '18.6 km/h', semantic: 'speed', timestamp: 198000 },
         { register: '0xA399', type: 'Uint16', field: '未支持状态', value: '不支持', semantic: 'unsupportedState', timestamp: 199000 },
+        { register: '0xA397', type: 'Uint16', field: '车辆业务状态', value: '不支持显示', timestamp: 199000 },
+        { register: '功能码', type: 'Uint8', field: '功能码', value: '0x10', timestamp: 200000 },
+        { register: '寄存器数量', type: 'Uint16', field: '寄存器数量', value: '2', timestamp: 200000 },
+        { register: '从机地址', type: 'Uint8', field: '从机地址', value: '04', timestamp: 200000 },
         { register: '0xA398', type: 'Uint16', field: '空状态', value: '', semantic: 'emptyState', timestamp: 199000 },
       ];
       globalThis.LinkbusRuntime.publish({
@@ -882,7 +886,9 @@ test('OBD status shows deduplicated received values in eight wide-screen columns
     assert.match(await page.locator('#serviceValues .service-value-capsule').filter({ hasText: '启动模式' }).innerText(), /零启动/);
     assert.match(await page.locator('#serviceValues').innerText(), /实时速度[\s\S]*18\.6 km\/h/);
     assert.match(await page.locator('#serviceValues').innerText(), /剩余里程[\s\S]*38 km/);
-    assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /61%|助力启动|未支持状态|空状态/);
+    assert.doesNotMatch(await page.locator('#serviceValues').innerText(), /61%|助力启动|未支持状态|不支持显示|空状态|功能码|寄存器数量|从机地址/);
+    assert.equal(await page.locator('#serviceValues .service-value-capsule').evaluateAll(cards => cards.every(card => [...card.classList].some(name => name.startsWith('service-tone-')))), true);
+    assert.equal(await page.locator('#serviceValues .service-value-capsule').evaluateAll(cards => cards.every(card => getComputedStyle(card).backgroundColor !== 'rgb(255, 255, 255)')), true);
   } finally { await browser.close(); }
 });
 
@@ -928,6 +934,29 @@ test('OBD cards retain nodes and positions while polling updates different regis
     assert.match(result.text, /剩余里程[\s\S]*38 km/);
     assert.match(result.text, /Beta 状态[\s\S]*警告/);
     assert.match(result.text, /启动模式[\s\S]*非零启动/);
+  } finally { await browser.close(); }
+});
+
+test('OBD removes a stale card after its current value becomes empty', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(appUrl);
+    await page.locator('#protocol').selectOption('tb');
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.publish({ deviceState: { protocol: 'tb', values: {}, registers: {}, rows: [
+        { register: '0xA390', type: 'Enum', field: '临时状态', value: '有效', timestamp: 100000 },
+      ], updatedAt: 100000 } });
+    });
+    await page.locator('[data-view="service"]').click();
+    assert.equal(await page.locator('#serviceValues .service-value-capsule').filter({ hasText: '临时状态' }).count(), 1);
+
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.publish({ deviceState: { protocol: 'tb', values: {}, registers: {}, rows: [
+        { register: '0xA390', type: 'Enum', field: '临时状态', value: '', timestamp: 200000 },
+      ], updatedAt: 200000 } });
+    });
+    assert.equal(await page.locator('#serviceValues .service-value-capsule').filter({ hasText: '临时状态' }).count(), 0);
   } finally { await browser.close(); }
 });
 

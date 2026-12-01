@@ -34,6 +34,11 @@
     const match = String(value ?? '').match(/\s(V|A|km\/h|%|in|℃|K)$/i);
     return match?.[1] || '~';
   }
+  function formatUtc8Timestamp(seconds) {
+    const date = new Date((seconds + 8 * 60 * 60) * 1000);
+    const pad = value => String(value).padStart(2, '0');
+    return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`;
+  }
   function normalizeParsedRow(row) {
     const bit = String(row.register || '').match(/\.bit(\d+)$/i);
     const status = row.status || (row.value === '开启' || row.value === '关闭' ? row.value : '—');
@@ -234,7 +239,7 @@
     if (contains(0xA300)) vehicleControlRows(0xA300);
     if (contains(0xA301, 2)) {
       const timestamp = uint32At(0xA301);
-      rows.push({ register: '0xA301..0xA302', type: 'Uint32 · BE-word', unit: 's', value: String(timestamp), rawValue: String(timestamp), field: '本地时区时间戳', note: '从 1970-01-01 起的本地时区秒数' });
+      rows.push({ register: '0xA301..0xA302', type: 'Unix timestamp · UTC+8', unit: '日期时间', value: formatUtc8Timestamp(timestamp), rawValue: String(timestamp), field: '本地时区时间戳', note: `原始时间戳 ${timestamp} · 已转换为北京时间` });
     }
     if (contains(0xA303)) {
       const word = wordAt(0xA303);
@@ -288,7 +293,7 @@
     }
     if (contains(0xA30D, 2)) {
       const capacity = uint32At(0xA30D);
-      rows.push({ register: '0xA30D..0xA30E', type: 'Uint32 · BE-word', unit: 'mAh', value: capacity === 0xFFFFFFFF ? '不支持' : `${capacity} mAh`, rawValue: String(capacity), field: '电池剩余容量', note: '0xFFFFFFFF 表示不支持' });
+      rows.push({ register: '0xA30D..0xA30E', type: 'Uint32 · BE-word · ÷1000', unit: 'Ah', value: capacity === 0xFFFFFFFF ? '不支持' : `${(capacity / 1000).toFixed(2)} Ah（${capacity} mAh）`, rawValue: String(capacity), field: '电池剩余容量', note: '同时保留设备返回的 mAh 原始量；0xFFFFFFFF 表示不支持' });
     }
     if (contains(0xA30F)) {
       const word = wordAt(0xA30F);
