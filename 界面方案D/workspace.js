@@ -20,9 +20,12 @@
   let batchWaitingForNext = false;
   let lastBatchDeviceKey = '';
   const integratedTargetBaud = { 'vehicle-control': '9600', 'electronic-control': '115200' };
+  const PAGE_DOCK_RENDER_LIMIT = 120;
   const dockStates = new Map(['debug', 'service', 'library', 'report'].map(name => [name, { direction: 'all', paused: false, frozen: [], cutoff: 0 }]));
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   let runtimeContextKey = '';
+  let pendingWorkspaceRuntime = null;
+  let workspaceRenderScheduled = false;
 
   function runtimeSession() {
     return globalThis.LinkbusRuntime?.getState?.() || {};
@@ -70,6 +73,23 @@
     if (runtimeContextKey && runtimeContextKey !== contextKey) resetWorkspaceContext();
     runtimeContextKey = contextKey;
     syncProtocolSelectors(family);
+    scheduleVisibleWorkspace(runtime);
+  }
+
+  function scheduleVisibleWorkspace(runtime = runtimeSession()) {
+    pendingWorkspaceRuntime = runtime;
+    if (workspaceRenderScheduled) return;
+    workspaceRenderScheduled = true;
+    queueMicrotask(() => {
+      workspaceRenderScheduled = false;
+      const latest = pendingWorkspaceRuntime;
+      pendingWorkspaceRuntime = null;
+      if (latest) renderVisibleWorkspace(latest);
+    });
+  }
+
+  function renderVisibleWorkspaceImmediately(runtime = runtimeSession()) {
+    pendingWorkspaceRuntime = null;
     renderVisibleWorkspace(runtime);
   }
 
@@ -94,18 +114,20 @@
     $('serviceView').hidden = view !== 'service';
     $('placeholderView').hidden = view !== 'report';
     document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-    if (view === 'debug') { refreshProfiles(); renderDebug(); renderOperations(); }
-    if (view === 'service') { renderService(); renderPageFrameDock('service'); }
-    if (view === 'library') renderPageFrameDock('library');
-    if (view === 'report') renderPageFrameDock('report');
+    renderVisibleWorkspaceImmediately();
   }
 
   function refreshProfiles(runtime = runtimeSession()) {
     const family = sessionProtocol(runtime);
     const profiles = [...new Map(entries.filter(row => row.protocol === family).map(row => [row.profileId, row.profile])).entries()];
-    $('debugProfile').innerHTML = '<option value="">自动识别中</option>' + profiles.map(([id, label]) => `<option value="${id}">${id} · ${label}</option>`).join('');
+    const select = $('debugProfile');
+    const signature = `${family}|${profiles.map(([id, label]) => `${id}:${label}`).join('|')}`;
+    if (select.dataset.optionSignature !== signature) {
+      select.innerHTML = '<option value="">自动识别中</option>' + profiles.map(([id, label]) => `<option value="${id}">${id} · ${label}</option>`).join('');
+      select.dataset.optionSignature = signature;
+    }
     const detected = runtime.protocol === family ? (runtime.detectedProfile || runtime.profile || '') : '';
-    $('debugProfile').value = profiles.some(([id]) => id === detected) ? detected : '';
+    select.value = profiles.some(([id]) => id === detected) ? detected : '';
     $('debugDetectedProfile').textContent = detected || '等待真实帧';
   }
 
@@ -773,7 +795,8 @@
     const rowHasCurrentFault = row => globalThis.LinkbusFaultUiModel.rowIsActive(row) && activeFaults.some(item => globalThis.LinkbusFaultUiModel.rowMatchesFault(row, item));
     const frameHasCurrentFault = frame => (frame.rows || []).some(rowHasCurrentFault);
     const sourceFrames = dock.paused ? dock.frozen : liveFrames;
-    const filtered = sourceFrames.filter(frame => dock.direction === 'all' || frame.dir === dock.direction);
+    const filteredFrames = sourceFrames.filter(frame => dock.direction === 'all' || frame.dir === dock.direction);
+    const filtered = filteredFrames.slice(-PAGE_DOCK_RENDER_LIMIT);
     const directionButtons = [['all', '全部'], ['TX', 'TX'], ['RX', 'RX']]
       .map(([value, label]) => `<button class="direction-button ${dock.direction === value ? 'selected' : ''}" data-dock-direction="${value}" aria-pressed="${dock.direction === value}">${label}</button>`).join('');
     const parsedFrames = filtered.map(frame => {
@@ -785,7 +808,7 @@
     root.innerHTML = `<header><div><span>PAGE FRAME STREAM</span><h2>报文解析与读取</h2></div><div class="page-frame-actions"><div class="direction-buttons" role="group" aria-label="报文方向">${directionButtons}</div><button data-dock-pause>${dock.paused ? '继续' : '暂停'}</button><button data-dock-export>导出</button><button data-dock-clear>清空</button></div></header><div class="page-frame-grid"><section class="page-parse-list" data-column="parsed"><div class="page-column-heading"><b>报文解析</b><span>按当前运行协议实时转换</span></div>${parsedFrames || '<p class="empty">当前协议暂无解析数据。</p>'}</section><section class="page-frame-list" data-column="raw"><div class="page-column-heading"><b>报文读取</b><span>设备原始收发数据</span></div>${rawFrames || '<p class="empty">当前协议暂无报文记录。</p>'}</section></div>`;
     root.querySelectorAll('[data-dock-direction]').forEach(button => button.addEventListener('click', () => { dock.direction = button.dataset.dockDirection; renderPageFrameDock(name); }));
     root.querySelector('[data-dock-pause]').addEventListener('click', () => { dock.paused = !dock.paused; dock.frozen = dock.paused ? liveFrames.slice() : []; renderPageFrameDock(name); });
-    root.querySelector('[data-dock-export]').addEventListener('click', () => exportDockFrames(name, filtered));
+    root.querySelector('[data-dock-export]').addEventListener('click', () => exportDockFrames(name, filteredFrames));
     root.querySelector('[data-dock-clear]').addEventListener('click', () => { dock.cutoff = Math.max(Date.now(), ...liveFrames.map(frame => Number(frame.ts) + 1)); dock.frozen = []; renderPageFrameDock(name); });
     root.querySelectorAll('.page-frame-list,.page-parse-list').forEach(panel => panel.addEventListener('dblclick', () => root.classList.toggle('expanded')));
     if (!dock.paused) requestAnimationFrame(() => root.querySelectorAll('.page-frame-list,.page-parse-list').forEach(panel => { panel.scrollTop = panel.scrollHeight; }));
@@ -801,7 +824,7 @@
     syncProtocolSelectors(family);
     selected = 1;
     write('linkbus.protocolFamily', family);
-    renderVisibleWorkspace();
+    renderVisibleWorkspaceImmediately();
   }
 
   function exportDiagnosis() {
@@ -853,5 +876,4 @@
   $('protocol').dispatchEvent(new Event('change', { bubbles: true }));
   reconcileRuntime(runtimeSession());
   globalThis.LinkbusRuntime?.subscribe?.(reconcileRuntime);
-  setInterval(() => { if (!$('serviceView').hidden) renderService(); }, 1500);
 })();

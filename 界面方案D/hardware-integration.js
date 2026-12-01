@@ -2,6 +2,8 @@
   const $ = id => document.getElementById(id);
   const protocols = globalThis.LinkbusProtocolView.protocols;
   const frames = [];
+  const pendingDeviceFrames = [];
+  let runtimePresentationDirty = false;
   let state = { connected: false, state: 'offline', error: '桌面串口宿主未连接。', ports: [] };
   let rxCursor = 0;
   let eventCursor = 0;
@@ -156,6 +158,8 @@
 
   function clearLocalDeviceFrames() {
     frames.splice(0, frames.length, ...frames.filter(frame => frame.source === 'import'));
+    pendingDeviceFrames.length = 0;
+    runtimePresentationDirty = false;
     latestHardwareFrame = null;
     latestRawHex = '';
     selectedFrame = null;
@@ -233,17 +237,24 @@
     if (state.connected !== true || runtime.connected !== true || runtime.protocol !== currentProtocol()) return null;
     const connectionGeneration = runtime.connectionGeneration;
     const scopedFrame = { ...frame, protocol: currentProtocol(), connectionGeneration };
-    const previousCount = runtime.frames.length;
-    globalThis.LinkbusRuntime.transition({
-      type: 'frame-recorded',
-      protocol: currentProtocol(),
-      connectionGeneration,
-      frame: scopedFrame,
-    });
-    if (globalThis.LinkbusRuntime.getState().frames.length !== previousCount + 1) return null;
     frames.push(scopedFrame);
-    publishRuntimePresentation();
+    pendingDeviceFrames.push(scopedFrame);
+    runtimePresentationDirty = true;
     return scopedFrame;
+  }
+
+  function flushDeviceRuntimeBatch() {
+    if (!pendingDeviceFrames.length) return;
+    const batch = pendingDeviceFrames.splice(0, pendingDeviceFrames.length);
+    globalThis.LinkbusRuntime.transition({
+      type: 'frames-recorded',
+      protocol: batch[0].protocol,
+      connectionGeneration: batch[0].connectionGeneration,
+      frames: batch,
+    });
+    if (!runtimePresentationDirty) return;
+    runtimePresentationDirty = false;
+    publishRuntimePresentation();
   }
 
   function replaceWithImportedFrames(importedFrames) {
@@ -279,7 +290,11 @@
     const select = $('protocolProfile');
     const definitions = globalThis.LinkbusProtocolLibraryEntries || [];
     const profiles = [...new Map(definitions.filter(row => row.protocol === currentProtocol() && row.profileId).map(row => [row.profileId, row.profile || row.profileId]))];
-    select.innerHTML = '<option value="">自动识别中</option>' + profiles.map(([id, label]) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join('');
+    const profileSignature = `${currentProtocol()}|${profiles.map(([id, label]) => `${id}:${label}`).join('|')}`;
+    if (select.dataset.optionSignature !== profileSignature) {
+      select.innerHTML = '<option value="">自动识别中</option>' + profiles.map(([id, label]) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join('');
+      select.dataset.optionSignature = profileSignature;
+    }
     select.value = deviceState.detectedProfile && profiles.some(([id]) => id === deviceState.detectedProfile) ? deviceState.detectedProfile : '';
     const rolesByProtocol = {
       xa: [['10', '控制器']],
@@ -290,8 +305,12 @@
     const roles = rolesByProtocol[currentProtocol()] || [['01', '控制器']];
     const config = $('deviceConfig');
     const previousRole = $('modbusSlave').value;
-    config.innerHTML = roles.map(([address, role]) => `<option value="${address}">自动识别 · ${role}（${address}）</option>`).join('');
-    if (roles.some(([address]) => address === previousRole)) config.value = previousRole;
+    const roleSignature = `${currentProtocol()}|${roles.map(([address, role]) => `${address}:${role}`).join('|')}`;
+    if (config.dataset.optionSignature !== roleSignature) {
+      config.innerHTML = roles.map(([address, role]) => `<option value="${address}">自动识别 · ${role}（${address}）</option>`).join('');
+      config.dataset.optionSignature = roleSignature;
+      if (roles.some(([address]) => address === previousRole)) config.value = previousRole;
+    }
     $('modbusSlave').value = config.value;
   }
 
@@ -448,6 +467,7 @@
             for (const result of results) result.kind === 'residual' ? handleUnverifiedBlock(result.bytes, item.ts, item.port) : handleCompleteFrame(result, item.ts, item.port);
           } else handleUnverifiedBlock(bytes, item.ts, item.port);
         }
+        flushDeviceRuntimeBatch();
         for (const item of snapshot.events || []) eventCursor = Math.max(eventCursor, item.seq);
         renderStatus();
         if ((snapshot.rx || []).length && !paused) { renderFrames(); renderSelectedFrame(); }

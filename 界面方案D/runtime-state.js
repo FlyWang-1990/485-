@@ -207,6 +207,11 @@
         if (!frame) return state;
         return { ...state, frames: [...state.frames, frame], latestFrame: frame };
       }
+      case 'frames-recorded': {
+        const recorded = cloneArray(event.frames).map(frame => normalizeFrame(state, frame, event)).filter(Boolean);
+        if (!recorded.length) return state;
+        return { ...state, frames: [...state.frames, ...recorded], latestFrame: recorded.at(-1) };
+      }
       case 'frames-cleared':
         return clearFrameDerived(state);
       default:

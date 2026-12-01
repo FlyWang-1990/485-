@@ -92,6 +92,26 @@ test('frame recording accepts only current protocol and generation and preserves
   assert.notEqual(store.getState().frames, store.getState().latestFrame);
 });
 
+test('frame batch recording appends current frames with one notification', () => {
+  const store = createRuntimeStore({ protocol: 'tb', connected: true, connectionGeneration: 9 });
+  let notifications = 0;
+  store.subscribe(() => { notifications += 1; });
+  store.transition({
+    type: 'frames-recorded',
+    protocol: 'tb',
+    connectionGeneration: 9,
+    frames: [
+      { protocol: 'tb', connectionGeneration: 9, hex: '01' },
+      { protocol: 'aio', connectionGeneration: 9, hex: '02' },
+      { protocol: 'tb', connectionGeneration: 8, hex: '03' },
+      { protocol: 'tb', connectionGeneration: 9, hex: '04' },
+    ],
+  });
+  assert.deepEqual(store.getState().frames.map(frame => frame.hex), ['01', '04']);
+  assert.equal(store.getState().latestFrame.hex, '04');
+  assert.equal(notifications, 1);
+});
+
 test('frames-cleared removes frame-derived state without changing session identity', () => {
   const store = createRuntimeStore({
     protocol: 'tb', connectionGeneration: 6,

@@ -728,6 +728,50 @@ test('one serial poll batches many received blocks into one live DOM render', as
   } finally { await browser.close(); }
 });
 
+test('one serial poll coalesces visible service workspace renders', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+      globalThis.__serviceRenderWrites = { serviceSummary: 0, serviceFrameDock: 0 };
+      Object.defineProperty(Element.prototype, 'innerHTML', {
+        configurable: descriptor.configurable,
+        enumerable: descriptor.enumerable,
+        get: descriptor.get,
+        set(value) {
+          if (Object.hasOwn(globalThis.__serviceRenderWrites, this.id)) globalThis.__serviceRenderWrites[this.id] += 1;
+          return descriptor.set.call(this, value);
+        },
+      });
+    });
+    const rx = Array.from({ length: 20 }, (_, index) => ({
+      seq: index + 1,
+      ts: 1100 + index,
+      port: 'COM8',
+      hex: `01 02 ${index.toString(16).padStart(2, '0')}`,
+    }));
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000, rx }) });
+      return route.fulfill({ json: serialSnapshot() });
+    });
+    await page.selectOption('#protocol', 'om');
+    await page.locator('[data-view="service"]').click();
+    await page.evaluate(() => {
+      globalThis.__serviceRenderWrites = { serviceSummary: 0, serviceFrameDock: 0 };
+      globalThis.__runtimeNotificationCount = 0;
+      globalThis.__stopRuntimeNotificationCount = globalThis.LinkbusRuntime.subscribe(() => { globalThis.__runtimeNotificationCount += 1; });
+    });
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    await page.waitForTimeout(50);
+    assert.deepEqual(await page.evaluate(() => globalThis.__serviceRenderWrites), { serviceSummary: 1, serviceFrameDock: 1 });
+    assert.equal(await page.evaluate(() => globalThis.__runtimeNotificationCount), 3);
+    assert.match(await page.locator('#serviceFrameDock [data-column="raw"]').innerText(), /01 02 13/);
+    assert.equal(await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.length), 20);
+  } finally { await browser.close(); }
+});
+
 test('large sessions retain all frames but window the live DOM', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
@@ -749,6 +793,9 @@ test('large sessions retain all frames but window the live DOM', async () => {
     await page.waitForFunction(() => globalThis.LinkbusRuntime.getState().frames.length === 260);
     assert.equal(await page.locator('#frameList .frame').count(), 240);
     assert.equal(await page.locator('#parseRows .parse-group').count(), 30);
+    await page.locator('[data-view="service"]').click();
+    assert.equal(await page.locator('#serviceFrameDock .page-frame-row').count(), 120);
+    assert.equal(await page.locator('#serviceFrameDock .page-parse-group').count(), 120);
     assert.equal(await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.length), 260);
   } finally { await browser.close(); }
 });
