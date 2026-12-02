@@ -1,0 +1,541 @@
+d0cf227 fix: isolate serial connection generations
+ .../hardware-integration.js"                       | 140 ++++++++++++------
+ .../tests/direct-open.test.mjs"                    | 156 +++++++++++++++++++++
+ 2 files changed, 253 insertions(+), 43 deletions(-)
+diff --git "a/\347\225\214\351\235\242\346\226\271\346\241\210D/hardware-integration.js" "b/\347\225\214\351\235\242\346\226\271\346\241\210D/hardware-integration.js"
+index 5842006..a7fa3ab 100644
+--- "a/\347\225\214\351\235\242\346\226\271\346\241\210D/hardware-integration.js"
++++ "b/\347\225\214\351\235\242\346\226\271\346\241\210D/hardware-integration.js"
+@@ -1,24 +1,27 @@
+ (function () {
+   const $ = id => document.getElementById(id);
+   const protocols = globalThis.LinkbusProtocolView.protocols;
+   const frames = [];
+   let state = { connected: false, state: 'offline', error: '桌面串口宿主未连接。', ports: [] };
+   let rxCursor = 0;
+   let eventCursor = 0;
+   let paused = false;
+   let sessionStarted = new Date().toISOString();
+   let selectedFrame = null;
+   let followLatestFrame = true;
+   let pollTimer = null;
++  let pollInFlight = null;
++  let serialOperationEpoch = 0;
++  let activeConnection = null;
+   let frameDirection = 'all';
+   const createProtocolStream = protocol => protocol === 'xa' ? new globalThis.LinkbusXiaoanStream() : new globalThis.LinkbusModbusStream(40);
+   let stream = createProtocolStream('xa');
+   const modbusRequests = globalThis.LinkbusLiveUiModel.createModbusRequestTracker();
+   let latestHardwareFrame = null;
+   let deviceState = globalThis.LinkbusLiveDeviceState.createDeviceState('xa');
+   let latestRawHex = '';
+   let zoom = Number(localStorage.getItem('linkbus.zoom') || '1');
+   let dark = localStorage.getItem('linkbus.theme') === 'dark';
+ 
+   const hostAvailable = () => location.protocol === 'https:' && location.hostname === 'app.local';
+   const currentProtocol = () => $('protocol').value;
+@@ -134,53 +137,84 @@
+     latestHardwareFrame = null;
+     latestRawHex = '';
+     selectedFrame = null;
+   }
+ 
+   function resetRealSession() {
+     clearLocalDeviceFrames();
+     stream = createProtocolStream(currentProtocol());
+     modbusRequests.clear();
+     deviceState = globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol());
+   }
+ 
++  function normalizePort(value) {
++    return String(value || '').trim().toUpperCase();
++  }
++
++  function connectionIdentity(snapshot) {
++    if (snapshot?.connected !== true) return null;
++    const port = normalizePort(snapshot.port || snapshot.requestedPort);
++    const connectedAt = Number(snapshot.connectedAt);
++    return port && Number.isFinite(connectedAt) && connectedAt > 0 ? { port, connectedAt } : null;
++  }
++
++  function sameConnection(left, right) {
++    return left === right || Boolean(left && right && left.port === right.port && left.connectedAt === right.connectedAt);
++  }
++
++  function invalidateSerialOperations() {
++    serialOperationEpoch += 1;
++    return serialOperationEpoch;
++  }
++
+   function transitionSerialState(snapshot) {
+     const runtime = globalThis.LinkbusRuntime.getState();
+-    const connected = snapshot?.connected === true;
+-    if (connected === runtime.connected) return false;
++    const nextConnection = connectionIdentity(snapshot);
++    if (sameConnection(activeConnection, nextConnection)) return false;
+     resetRealSession();
+-    if (connected) {
++    if (activeConnection || runtime.connected) globalThis.LinkbusRuntime.transition({ type: 'serial-disconnected' });
++    activeConnection = null;
++    if (nextConnection) {
+       globalThis.LinkbusRuntime.transition({
+         type: 'serial-connected',
+-        port: snapshot.port || snapshot.requestedPort || '',
+-        connectedAt: snapshot.connectedAt || Date.now(),
++        port: nextConnection.port,
++        connectedAt: nextConnection.connectedAt,
+         serial: {
+           baud: Number($('baud').value),
+           dataBits: Number($('dataBits').value),
+           stopBits: $('stopBits').value,
+           parity: $('parity').value,
+         },
+       });
+-    } else {
+-      globalThis.LinkbusRuntime.transition({ type: 'serial-disconnected' });
++      activeConnection = nextConnection;
+     }
+     return true;
+   }
+ 
+   function transitionDetectedProfile(profile) {
+     if (!profile || profile === globalThis.LinkbusRuntime.getState().detectedProfile) return;
+     clearLocalDeviceFrames();
++    deviceState = globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol());
+     globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile });
+   }
+ 
++  function itemMatchesActiveConnection(item) {
++    if (!activeConnection || state.connected !== true) return false;
++    const itemPort = normalizePort(item?.port);
++    const timestamp = Number(item?.ts);
++    return (!itemPort || itemPort === activeConnection.port)
++      && Number.isFinite(timestamp)
++      && timestamp >= activeConnection.connectedAt;
++  }
++
+   function recordDeviceFrame(frame) {
+     const runtime = globalThis.LinkbusRuntime.getState();
+     if (state.connected !== true || runtime.connected !== true || runtime.protocol !== currentProtocol()) return null;
+     const connectionGeneration = runtime.connectionGeneration;
+     const scopedFrame = { ...frame, protocol: currentProtocol(), connectionGeneration };
+     const previousCount = runtime.frames.length;
+     globalThis.LinkbusRuntime.transition({
+       type: 'frame-recorded',
+       protocol: currentProtocol(),
+       connectionGeneration,
+       frame: scopedFrame,
+     });
+@@ -232,48 +266,48 @@
+     const previousRole = $('modbusSlave').value;
+     config.innerHTML = roles.map(([address, role]) => `<option value="${address}">自动识别 · ${role}（${address}）</option>`).join('');
+     if (roles.some(([address]) => address === previousRole)) config.value = previousRole;
+     $('modbusSlave').value = config.value;
+   }
+ 
+   function handleCompleteFrame(result, timestamp, port) {
+     const isRequest = result.kind === 'request';
+     const request = isRequest && [3, 16].includes(result.bytes[1]) ? { address: result.bytes[0], functionCode: result.bytes[1], start: (result.bytes[2] << 8) | result.bytes[3], count: (result.bytes[4] << 8) | result.bytes[5] } : null;
+     const matchedRequest = isRequest ? null : matchModbusRequest(result.bytes, timestamp);
+     const parsed = isRequest ? globalThis.LinkbusFrameParser.parseLiveRequest(currentProtocol(), deviceState.detectedProfile, result.bytes) : globalThis.LinkbusFrameParser.parseLiveResponse(currentProtocol(), deviceState.detectedProfile, result.bytes, matchedRequest);
+     if (request) rememberModbusRequest(request, timestamp);
+-    if (parsed.checksum === 'valid' && parsed.rows?.some(row => row.semantic)) deviceState = globalThis.LinkbusLiveDeviceState.mergeParsedFrame(deviceState, parsed, timestamp);
+     if (parsed.detectedProfile) {
+-      transitionDetectedProfile(deviceState.detectedProfile || parsed.detectedProfile);
++      transitionDetectedProfile(parsed.detectedProfile);
+       refreshProfiles();
+     }
++    if (parsed.checksum === 'valid' && parsed.rows?.some(row => row.semantic)) deviceState = globalThis.LinkbusLiveDeviceState.mergeParsedFrame(deviceState, parsed, timestamp);
+     const role = result.bytes[0]?.toString(16).padStart(2, '0').toUpperCase();
+     if (role && [...$('deviceConfig').options].some(option => option.value === role)) { $('deviceConfig').value = role; $('modbusSlave').value = role; }
+     const checksum = result.checksum === 'valid' ? 'CRC 通过' : result.checksum === 'invalid' ? 'CRC 错误' : '长度/功能码待确认';
+     const frame = recordDeviceFrame({ ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: isRequest ? 'TX' : 'RX', hex: result.hex, label: `实时完整帧 · ${port}`, source: 'device', frameType: 'parsed', checksum, profile: deviceState.detectedProfile, rows: parsed.rows, meta: parsed.meta, notice: parsed.notice });
+     if (!frame) return;
+     latestRawHex = result.hex;
+     if (!isRequest && parsed.checksum === 'valid') {
+       latestHardwareFrame = frame;
+     }
+     if (parsed.checksum === 'valid' && followLatestFrame) selectedFrame = frame;
+     renderStatus();
+     renderFrames();
+     if (selectedFrame) renderSelectedFrame();
+   }
+ 
+   function handleXiaoanFrame(result, timestamp, port) {
+     const parsed = globalThis.LinkbusFrameParser.parseXiaoanFrame(Uint8Array.from(result.bytes));
++    transitionDetectedProfile(parsed.detectedProfile);
+     if (parsed.checksum === 'valid') deviceState = globalThis.LinkbusLiveDeviceState.mergeParsedFrame(deviceState, parsed, timestamp);
+-    transitionDetectedProfile(deviceState.detectedProfile || parsed.detectedProfile);
+     refreshProfiles();
+     const frame = recordDeviceFrame({ ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: 'RX', hex: result.hex, label: `小安实时完整帧 · ${port}`, source: 'device', frameType: 'parsed', checksum: parsed.checksum === 'valid' ? 'SUM 通过' : 'SUM 错误', profile: deviceState.detectedProfile, rows: parsed.rows, notice: parsed.notice });
+     if (!frame) return;
+     latestHardwareFrame = frame; latestRawHex = result.hex;
+     if (followLatestFrame) selectedFrame = frame;
+     renderStatus(); renderFrames(); renderSelectedFrame();
+   }
+ 
+   function handleUnverifiedBlock(bytes, timestamp, port) {
+     const hex = bytes.map(value => value.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+     const frame = recordDeviceFrame({ ts: timestamp, time: new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false }), dir: 'RX', hex, label: `真实串口数据块 · ${port}`, source: 'device', frameType: 'raw', checksum: '协议帧边界待确认', profile: '', rows: [], notice: `${protocols[currentProtocol()].name} 当前未识别到已核验完整帧；保留真实字节，不套用其他协议解析。` });
+     if (!frame) return;
+@@ -323,76 +357,96 @@
+       button.classList.remove('is-refreshing');
+       label.textContent = '刷新串口';
+     }
+   }
+ 
+   async function connect() {
+     if (!hostAvailable()) return showMessage('不能连接实物', '浏览器直接打开仅用于查看界面。请运行桌面版 LINKBUS，再刷新串口列表连接真实设备。');
+     if (!$('serialPort').value) {
+       await scanPorts();
+       return showMessage('请选择串口', '先点“刷新”，选择 Windows 当前实际枚举到的 COM 端口。若列表为空，请检查 USB-RS485 转换器、驱动和设备管理器。');
+     }
+     const config = { port: $('serialPort').value, baud: Number($('baud').value), dataBits: Number($('dataBits').value), stopBits: $('stopBits').value, parity: $('parity').value, flow: '无' };
++    const operationEpoch = invalidateSerialOperations();
+     try {
+-      state = await api('/api/serial/connect', 'POST', config);
++      const snapshot = await api('/api/serial/connect', 'POST', config);
++      if (operationEpoch !== serialOperationEpoch) return;
++      state = snapshot;
+       state.error = state.error || (state.connected ? '' : '正在打开串口；等待宿主确认连接状态。');
+-      if (!transitionSerialState(state)) {
+-        resetRealSession();
+-        globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' });
+-      }
++      transitionSerialState(state);
+       renderStatus(); renderFrames(); renderSelectedFrame();
+     } catch (error) {
++      if (operationEpoch !== serialOperationEpoch) return;
+       state = { ...state, connected: false, error: error.message };
+       transitionSerialState(state);
+       renderStatus();
+     }
+   }
+ 
+   async function disconnect() {
+     if (!hostAvailable()) { state = { ...state, connected: false, state: 'offline', error: '浏览器页面不持有串口，请使用桌面版。' }; return renderStatus(); }
+-    try { state = await api('/api/serial/disconnect', 'POST', {}); }
+-    catch (error) { state = { ...state, connected: false, error: error.message }; }
++    const operationEpoch = invalidateSerialOperations();
++    try {
++      const snapshot = await api('/api/serial/disconnect', 'POST', {});
++      if (operationEpoch !== serialOperationEpoch) return;
++      state = snapshot;
++    }
++    catch (error) {
++      if (operationEpoch !== serialOperationEpoch) return;
++      state = { ...state, connected: false, error: error.message };
++    }
+     state = { ...state, connected: false };
+     transitionSerialState(state);
+     renderStatus();
+   }
+ 
+   async function pollStatus() {
+     if (!hostAvailable()) return;
+-    try {
+-      const snapshot = await api(`/api/serial/status?sinceRx=${rxCursor}&sinceEvent=${eventCursor}`);
+-      state = snapshot;
+-      transitionSerialState(snapshot);
+-      updatePorts(snapshot.ports);
+-      for (const item of snapshot.rx || []) {
+-        rxCursor = Math.max(rxCursor, item.seq);
+-        if (paused) continue;
+-        if (state.connected !== true) continue;
+-        const bytes = item.hex.trim().split(/\s+/).map(value => Number.parseInt(value, 16)).filter(Number.isFinite);
+-        if (currentProtocol() === 'xa') {
+-          const results = stream.push(bytes, item.ts);
+-          for (const result of results) handleXiaoanFrame(result, item.ts, item.port);
+-        } else if (['tb', 'aio'].includes(currentProtocol())) {
+-          const results = stream.push(bytes, item.ts);
+-          for (const result of results) result.kind === 'residual' ? handleUnverifiedBlock(result.bytes, item.ts, item.port) : handleCompleteFrame(result, item.ts, item.port);
+-        } else handleUnverifiedBlock(bytes, item.ts, item.port);
++    if (pollInFlight) return pollInFlight;
++    const operationEpoch = serialOperationEpoch;
++    const request = (async () => {
++      try {
++        const snapshot = await api(`/api/serial/status?sinceRx=${rxCursor}&sinceEvent=${eventCursor}`);
++        if (operationEpoch !== serialOperationEpoch) return;
++        state = snapshot;
++        transitionSerialState(snapshot);
++        updatePorts(snapshot.ports);
++        for (const item of snapshot.rx || []) {
++          const sequence = Number(item.seq);
++          if (!Number.isFinite(sequence) || sequence <= rxCursor) continue;
++          rxCursor = sequence;
++          if (paused) continue;
++          if (!itemMatchesActiveConnection(item)) continue;
++          const bytes = item.hex.trim().split(/\s+/).map(value => Number.parseInt(value, 16)).filter(Number.isFinite);
++          if (currentProtocol() === 'xa') {
++            const results = stream.push(bytes, item.ts);
++            for (const result of results) handleXiaoanFrame(result, item.ts, item.port);
++          } else if (['tb', 'aio'].includes(currentProtocol())) {
++            const results = stream.push(bytes, item.ts);
++            for (const result of results) result.kind === 'residual' ? handleUnverifiedBlock(result.bytes, item.ts, item.port) : handleCompleteFrame(result, item.ts, item.port);
++          } else handleUnverifiedBlock(bytes, item.ts, item.port);
++        }
++        for (const item of snapshot.events || []) eventCursor = Math.max(eventCursor, item.seq);
++        renderStatus();
++        if ((snapshot.rx || []).length && !paused) { renderFrames(); if (selectedFrame) renderSelectedFrame(); }
++      } catch (error) {
++        if (operationEpoch !== serialOperationEpoch) return;
++        state = { ...state, connected: false, error: error.message };
++        transitionSerialState(state);
++        renderStatus();
+       }
+-      for (const item of snapshot.events || []) eventCursor = Math.max(eventCursor, item.seq);
+-      renderStatus();
+-      if ((snapshot.rx || []).length && !paused) { renderFrames(); if (selectedFrame) renderSelectedFrame(); }
+-    } catch (error) {
+-      state = { ...state, connected: false, error: error.message };
+-      transitionSerialState(state);
+-      renderStatus();
+-    }
++    })();
++    pollInFlight = request;
++    try { return await request; }
++    finally { if (pollInFlight === request) pollInFlight = null; }
+   }
+ 
+   function showMessage(title, text) {
+     $('dialogTitle').textContent = title;
+     $('dialogContent').textContent = text;
+     $('dialogBackdrop').hidden = false;
+   }
+ 
+   function importDialog() {
+     $('dialogTitle').textContent = '插入 / 导入报文';
+     $('dialogContent').innerHTML = `<p>选择当前协议后，粘贴 HEX 报文，或从 TXT、CSV、JSONL 导入。导入数据会标记为“文件导入”，不计入设备 RX。</p><label>报文内容<textarea id="importHexInput" rows="5" placeholder="01 03 02 00 0A 38 43"></textarea></label><div class="import-actions"><button id="parseImportedButton" class="primary">解析并显示</button><button id="chooseFrameFileButton" class="secondary">选择文件</button></div><p id="importStatus" role="status"></p>`;
+     $('dialogBackdrop').hidden = false;
+@@ -517,25 +571,25 @@
+     if (name.startsWith('view-')) return document.querySelector(`[data-view="${name.slice(5)}"]`)?.click();
+     if (name === 'open-library-filter') { document.querySelector('[data-view="library"]')?.click(); $('librarySearch').focus(); return; }
+     if (name === 'protocol-status') return showMessage('协议来源与验证状态', '文档确认仅表示存在可追溯资料，不等于实机验证。当前协议硬件验证台账未放行的字段仅保留原始报文或待确认状态；写入、控制、升级保持禁用。');
+     if (name === 'about') return showMessage('关于 LINKBUS', 'LINKBUS 485 控制器综合检测平台 · 界面方案 D。当前桌面版用于实物串口连接、被动采集和协议联调。');
+     if (name === 'scan-ports') return scanPorts();
+     if (name === 'connect') return connect();
+     if (name === 'disconnect') return disconnect();
+     if (name === 'read-state') return showMessage('当前轮询状态', $('pollMode').value === 'passive' ? '当前为被动监听，不会向控制器发送请求。串口连接后只有设备主动发出的字节才会出现在真实 RX。' : '当前协议没有已放行的主动只读轮询命令，发送被门禁阻止。');
+     if (name === 'export-frames') return exportCsv();
+     if (name === 'export-jsonl') return exportJsonl();
+     if (name === 'generate-report') return exportReportHtml();
+     if (name === 'session-save') return exportSession();
+-    if (name === 'session-new') { if (frames.length && !confirm('新建会话将清空当前内存会话记录，请先导出保存。继续？')) return; frames.length = 0; selectedFrame = null; sessionStarted = new Date().toISOString(); rxCursor = 0; eventCursor = 0; globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' }); renderFrames(); renderSelectedFrame(); return; }
++    if (name === 'session-new') { if (frames.length && !confirm('新建会话将清空当前内存会话记录，请先导出保存。继续？')) return; frames.length = 0; selectedFrame = null; sessionStarted = new Date().toISOString(); globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' }); renderFrames(); renderSelectedFrame(); return; }
+     if (name === 'session-open') return $('sessionFileInput').click();
+     if (name === 'import-frame') return importDialog();
+     if (name === 'clear-frames') { frames.forEach(frame => frame.hidden = true); selectedFrame = null; globalThis.LinkbusRuntime.transition({ type: 'frames-cleared' }); renderFrames(); renderSelectedFrame(); return; }
+     if (name === 'pause-capture') {
+       paused = !paused;
+       stream = createProtocolStream(currentProtocol());
+       for (const id of ['pauseCaptureButton', 'pauseParserButton']) {
+         $(id).textContent = paused ? '继续' : '暂停';
+         $(id).setAttribute('aria-pressed', String(paused));
+       }
+       return;
+     }
+diff --git "a/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/direct-open.test.mjs" "b/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/direct-open.test.mjs"
+index 6f2ca77..f1093db 100644
+--- "a/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/direct-open.test.mjs"
++++ "b/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/direct-open.test.mjs"
+@@ -1,19 +1,49 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFile } from 'node:fs/promises';
+ import { chromium } from 'file:///C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1123-915-0_26.1123.915.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/playwright/index.mjs';
+ 
+ const appUrl = new URL('../index.html', import.meta.url).href;
+ 
++const serialSnapshot = (overrides = {}) => ({
++  state: 'offline', connected: false, busState: 'idle', connectedAt: 0, enabled: true,
++  port: '', requestedPort: 'COM8', error: '', ports: [{ device: 'COM8', description: 'Test Port' }],
++  rx: [], events: [], ...overrides,
++});
++
++async function openMockedSerialHost(page, handleApi) {
++  await page.addInitScript(() => {
++    localStorage.clear();
++    const nativeSetInterval = globalThis.setInterval.bind(globalThis);
++    globalThis.setInterval = (callback, delay, ...args) => {
++      if (delay === 400) { globalThis.__runHardwarePoll = callback; return 400; }
++      return nativeSetInterval(callback, delay, ...args);
++    };
++  });
++  await page.route('https://app.local/**', async route => {
++    const url = new URL(route.request().url());
++    if (url.pathname.startsWith('/api/')) return handleApi(route, url);
++    const pathname = url.pathname === '/' ? '/index.html' : url.pathname;
++    const body = await readFile(new URL(`..${pathname}`, import.meta.url));
++    const contentType = pathname.endsWith('.html') ? 'text/html; charset=utf-8'
++      : pathname.endsWith('.css') ? 'text/css; charset=utf-8'
++        : pathname.endsWith('.js') ? 'text/javascript; charset=utf-8'
++          : 'application/octet-stream';
++    await route.fulfill({ status: 200, contentType, body });
++  });
++  await page.goto('https://app.local/index.html');
++  await page.waitForFunction(() => typeof globalThis.__runHardwarePoll === 'function');
++}
++
+ test('index.html can render when opened directly from the file system', async () => {
+   const browser = await chromium.launch({
+     executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+     headless: true,
+   });
+ 
+   try {
+     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+     await page.addInitScript(() => {
+       if (!sessionStorage.getItem('linkbus-test-reset')) {
+         localStorage.clear();
+         sessionStorage.setItem('linkbus-test-reset', '1');
+@@ -278,24 +308,150 @@ test('runtime transitions reject late serial frames and clear identity after dis
+       globalThis.LinkbusRuntime.transition({ type: 'frame-recorded', connectionGeneration: generation, frame: { protocol: 'tb', source: 'device', connectionGeneration: generation } });
+       return { events, state: globalThis.LinkbusRuntime.getState() };
+     });
+     assert.equal(result.events.some(event => event.type === 'protocol-selected' && event.protocol === 'tb'), true);
+     assert.deepEqual(result.state.frames, []);
+     assert.equal(result.state.latestFrame, null);
+     assert.equal(result.state.device, null);
+     assert.equal(result.state.deviceIdentity, null);
+     assert.equal(result.state.connected, false);
+   } finally { await browser.close(); }
+ });
+ 
++test('hardware polling rotates generation on connected identity changes and rejects old or wrong-port RX', async () => {
++  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
++  try {
++    const page = await browser.newPage();
++    const statuses = [
++      serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000 }),
++      serialSnapshot({ state: 'connected', connected: true, port: 'COM9', requestedPort: 'COM9', connectedAt: 2000, ports: [{ device: 'COM9' }], rx: [
++        { seq: 1, ts: 1500, port: 'COM9', hex: '01 02 03' },
++        { seq: 2, ts: 2100, port: 'COM8', hex: '04 05 06' },
++        { seq: 3, ts: 2200, port: 'COM9', hex: '07 08 09' },
++      ] }),
++    ];
++    await openMockedSerialHost(page, async (route, url) => {
++      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
++      if (url.pathname === '/api/serial/status') return route.fulfill({ json: statuses.shift() || statuses.at(-1) || serialSnapshot({ state: 'connected', connected: true, port: 'COM9', requestedPort: 'COM9', connectedAt: 2000 }) });
++      return route.fulfill({ json: serialSnapshot() });
++    });
++    await page.selectOption('#protocol', 'om');
++    await page.evaluate(() => globalThis.__runHardwarePoll());
++    const firstGeneration = await page.evaluate(() => globalThis.LinkbusRuntime.getState().connectionGeneration);
++    await page.evaluate(() => globalThis.__runHardwarePoll());
++    const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
++    assert.equal(result.connectionGeneration, firstGeneration + 2);
++    assert.equal(result.serial.port, 'COM9');
++    assert.equal(result.serial.connectedAt, 2000);
++    assert.deepEqual(result.frames.map(frame => frame.hex), ['07 08 09']);
++  } finally { await browser.close(); }
++});
++
++test('stale poll response cannot reassert a connection after explicit disconnect', async () => {
++  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
++  try {
++    const page = await browser.newPage();
++    let releaseStale;
++    let statusCalls = 0;
++    await openMockedSerialHost(page, async (route, url) => {
++      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000 }) });
++      if (url.pathname === '/api/serial/status') {
++        statusCalls += 1;
++        if (statusCalls === 1) return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000 }) });
++        await new Promise(resolve => { releaseStale = resolve; });
++        return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000, rx: [{ seq: 9, ts: 1100, port: 'COM8', hex: '01 02 03' }] }) });
++      }
++      if (url.pathname === '/api/serial/disconnect') return route.fulfill({ json: serialSnapshot() });
++      return route.fulfill({ json: serialSnapshot() });
++    });
++    await page.selectOption('#protocol', 'om');
++    await page.evaluate(() => globalThis.__runHardwarePoll());
++    const pending = page.evaluate(() => globalThis.__runHardwarePoll());
++    while (!releaseStale) await new Promise(resolve => setTimeout(resolve, 5));
++    const coalesced = page.evaluate(() => globalThis.__runHardwarePoll());
++    await new Promise(resolve => setTimeout(resolve, 20));
++    assert.equal(statusCalls, 2);
++    await page.getByRole('button', { name: '断开设备' }).click();
++    releaseStale();
++    await Promise.all([pending, coalesced]);
++    const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
++    assert.equal(result.connected, false);
++    assert.deepEqual(result.frames, []);
++  } finally { await browser.close(); }
++});
++
++test('profile changes keep only triggering-frame state on the production capture path', async () => {
++  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
++  try {
++    const page = await browser.newPage();
++    const xaFrame = payload => {
++      const body = [0x10, 0x11, payload.length, ...payload];
++      const checksum = body.reduce((sum, value) => (sum + value) & 0xFF, 0);
++      return [0xAA, 0x55, ...body, checksum].map(value => value.toString(16).padStart(2, '0')).join(' ');
++    };
++    const snapshot = serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000, rx: [
++      { seq: 1, ts: 1100, port: 'COM8', hex: xaFrame([1]) },
++      { seq: 2, ts: 1200, port: 'COM8', hex: xaFrame([2]) },
++    ] });
++    await openMockedSerialHost(page, async (route, url) => {
++      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
++      if (url.pathname === '/api/serial/status') return route.fulfill({ json: snapshot });
++      return route.fulfill({ json: serialSnapshot() });
++    });
++    await page.evaluate(() => {
++      let call = 0;
++      globalThis.LinkbusFrameParser.parseXiaoanFrame = () => {
++        call += 1;
++        return call === 1
++          ? { checksum: 'valid', protocol: 'xa', detectedProfile: 'XA-U', rows: [{ register: 'old', semantic: 'manufacturer', value: 'OLD' }] }
++          : { checksum: 'valid', protocol: 'xa', detectedProfile: 'XA-L', rows: [{ register: 'new', semantic: 'model', value: 'NEW' }] };
++      };
++    });
++    await page.evaluate(() => globalThis.__runHardwarePoll());
++    const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
++    assert.equal(result.detectedProfile, 'XA-L');
++    assert.equal(result.deviceState.values.manufacturer, undefined);
++    assert.equal(result.deviceState.values.model.value, 'NEW');
++    assert.deepEqual(Object.keys(result.deviceState.registers), ['new']);
++  } finally { await browser.close(); }
++});
++
++test('connect completion for the same identity cannot erase a frame accepted by polling', async () => {
++  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
++  try {
++    const page = await browser.newPage();
++    let releaseConnect;
++    const connected = serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000, rx: [{ seq: 1, ts: 1100, port: 'COM8', hex: '01 02 03' }] });
++    await openMockedSerialHost(page, async (route, url) => {
++      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
++      if (url.pathname === '/api/serial/connect') {
++        await new Promise(resolve => { releaseConnect = resolve; });
++        return route.fulfill({ json: connected });
++      }
++      if (url.pathname === '/api/serial/status') return route.fulfill({ json: connected });
++      return route.fulfill({ json: serialSnapshot() });
++    });
++    await page.selectOption('#protocol', 'om');
++    await page.selectOption('#serialPort', 'COM8');
++    const connecting = page.evaluate(() => document.querySelector('[data-command="connect"]').click());
++    await page.waitForTimeout(20);
++    await page.evaluate(() => globalThis.__runHardwarePoll());
++    assert.equal(await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.length), 1);
++    releaseConnect();
++    await connecting;
++    await page.waitForTimeout(20);
++    assert.equal(await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.length), 1);
++  } finally { await browser.close(); }
++});
++
+ test('hardware capture always streams Modbus bytes even before a profile is selected', async () => {
+   const source = await readFile(new URL('../hardware-integration.js', import.meta.url), 'utf8');
+   assert.doesNotMatch(source, /protocolProfile'\)\.value\s*\?\s*stream\.push/);
+   assert.match(source, /LinkbusRuntime\.publish/);
+   assert.match(source, /result\.kind\s*===\s*['"]residual['"]/);
+ });
+ test('capture pause consumes serial cursor without recording RX or retaining partial frames', async () => {
+   const source = await readFile(new URL('../hardware-integration.js', import.meta.url), 'utf8');
+   assert.match(source, /if\s*\(paused\)[\s\S]{0,220}continue/);
+   assert.match(source, /stream\s*=\s*createProtocolStream/);
+   assert.match(source, /pauseCaptureButton/);
+ });

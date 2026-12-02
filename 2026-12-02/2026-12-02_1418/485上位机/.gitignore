@@ -1,0 +1,28 @@
+# Local agent/workflow scratch
+.superpowers/
+.worktrees/
+
+# .NET and IDE output
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Node/browser test output
+node_modules/
+coverage/
+TestResults/
+test-results/
+playwright-report/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+~$*
+
+# Generated release packages and copied runtime bundles
+/Windows便携版/
+/实物测试版/
+/*.zip

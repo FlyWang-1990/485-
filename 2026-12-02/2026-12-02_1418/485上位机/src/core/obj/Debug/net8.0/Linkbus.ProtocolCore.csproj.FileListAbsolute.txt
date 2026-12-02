@@ -1,0 +1,11 @@
+D:\ChatGPT\485上位机\src\core\bin\Debug\net8.0\Linkbus.ProtocolCore.deps.json
+D:\ChatGPT\485上位机\src\core\bin\Debug\net8.0\Linkbus.ProtocolCore.dll
+D:\ChatGPT\485上位机\src\core\bin\Debug\net8.0\Linkbus.ProtocolCore.pdb
+D:\ChatGPT\485上位机\src\core\obj\Debug\net8.0\Linkbus.ProtocolCore.GeneratedMSBuildEditorConfig.editorconfig
+D:\ChatGPT\485上位机\src\core\obj\Debug\net8.0\Linkbus.ProtocolCore.AssemblyInfoInputs.cache
+D:\ChatGPT\485上位机\src\core\obj\Debug\net8.0\Linkbus.ProtocolCore.AssemblyInfo.cs
+D:\ChatGPT\485上位机\src\core\obj\Debug\net8.0\Linkbus.ProtocolCore.csproj.CoreCompileInputs.cache
+D:\ChatGPT\485上位机\src\core\obj\Debug\net8.0\Linkbus.ProtocolCore.dll
+D:\ChatGPT\485上位机\src\core\obj\Debug\net8.0\refint\Linkbus.ProtocolCore.dll
+D:\ChatGPT\485上位机\src\core\obj\Debug\net8.0\Linkbus.ProtocolCore.pdb
+D:\ChatGPT\485上位机\src\core\obj\Debug\net8.0\ref\Linkbus.ProtocolCore.dll

@@ -1,0 +1,39 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {
+      "Linkbus.ProtocolCore.Tests/1.0.0": {
+        "dependencies": {
+          "Linkbus.ProtocolCore": "1.0.0"
+        },
+        "runtime": {
+          "Linkbus.ProtocolCore.Tests.dll": {}
+        }
+      },
+      "Linkbus.ProtocolCore/1.0.0": {
+        "runtime": {
+          "Linkbus.ProtocolCore.dll": {
+            "assemblyVersion": "1.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Linkbus.ProtocolCore.Tests/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Linkbus.ProtocolCore/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

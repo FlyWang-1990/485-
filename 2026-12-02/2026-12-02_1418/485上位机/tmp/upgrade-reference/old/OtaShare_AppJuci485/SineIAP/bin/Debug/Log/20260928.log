@@ -1,0 +1,38 @@
+﻿
+
+
+[20260928,10:54:03]:
+
+test:
+Test Failure 通路异常,请检查线路!!!
+
+
+
+[20260928,10:56:22]:
+
+test:
+not open:
+Test Failure 通路异常,请检查线路!!!
+
+
+
+[20260928,10:59:40]:
+
+
+
+[20260928,11:09:30]:
+
+test:
+Test Failure 通路异常,请检查线路!!!
+
+open  file：
+D:\Work\Source\OtaShareNew\OtaShare_AppJuci485\SineIAP\bin\Debug
+EncryptionShare.bin
+bytes        = 0x6A40
+blocks       = 0x72
+CRC32        = 0x50313AA2
+
+Failure! 设备打开失败，请检查设备！
+
+test:
+Test Failure 通路异常,请检查线路!!!

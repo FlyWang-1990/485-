@@ -1,0 +1,306 @@
+3bf8ddb refactor: remove simulated runtime ownership
+ .../app.js"                                        | 129 ++++++++-------------
+ .../protocol-data.js"                              |  20 +---
+ .../tests/delivery-ui.test.mjs"                    |  19 +++
+ .../tests/protocol-view.test.mjs"                  |  11 +-
+ 4 files changed, 78 insertions(+), 101 deletions(-)
+diff --git "a/\347\225\214\351\235\242\346\226\271\346\241\210D/app.js" "b/\347\225\214\351\235\242\346\226\271\346\241\210D/app.js"
+index 088eee8..7c295e8 100644
+--- "a/\347\225\214\351\235\242\346\226\271\346\241\210D/app.js"
++++ "b/\347\225\214\351\235\242\346\226\271\346\241\210D/app.js"
+@@ -1,143 +1,108 @@
+ (function () {
+-  const { protocols, metricsFor, parseFrame } = globalThis.LinkbusProtocolView;
+   const libraryEntries = globalThis.LinkbusProtocolLibraryEntries || [];
+   const $ = id => document.getElementById(id);
+   const families = ['xa', 'tb', 'om', 'aio'];
+-  const readSavedProtocol = () => { try { return localStorage.getItem('linkbus.protocolFamily'); } catch { return null; } };
+-  let current = families.includes(readSavedProtocol()) ? readSavedProtocol() : 'xa';
+-  let selected = 1;
+-  let connected = true;
+-  let framesCleared = false;
+-  const liveHost = () => location.protocol === 'https:' && location.hostname === 'app.local';
+-  function renderMetrics() { if (globalThis.LinkbusRuntime || liveHost()) return; $('metrics').innerHTML = metricsFor(current).map((m, i) => `<div><span>${m.label}</span><b>${m.value.replace(/ (V|A|km\/h|℃)$/, '')}</b><small>${m.value.match(/ (V|A|km\/h|℃)$/)?.[1] || ''}</small><em>${i === 3 && m.value.includes('协议') ? '当前协议无此字段' : '实时数据'}</em></div>`).join(''); }
+-  function renderFrames() { if (globalThis.LinkbusRuntime || liveHost()) return; const p = protocols[current]; const frames = framesCleared ? [] : p.frames; $('frameList').innerHTML = frames.map((f, i) => `<button class="frame ${i === selected ? 'selected' : ''}" data-i="${i}"><time>${f.time}</time><b class="${f.dir.toLowerCase()}">${f.dir}</b><code>${f.hex}</code><span>${f.label}</span></button>`).join(''); document.querySelectorAll('.frame').forEach(button => button.addEventListener('click', () => { selected = Number(button.dataset.i); renderFrames(); renderParse(); })); }
+-  function renderParse() { if (globalThis.LinkbusRuntime || liveHost()) return; const p = protocols[current]; const f = p.frames[selected]; const result = parseFrame(current, f); $('parseBadge').textContent = current === 'xa' ? 'SUM-CHECK' : current === 'om' ? 'FRAME CHECK' : 'MODBUS · CRC16'; $('parseState').textContent = f.valid ? 'RX · 校验通过' : 'TX · 请求报文'; $('parseState').className = f.valid ? 'valid' : ''; $('rawHex').textContent = f.hex; $('parseRows').innerHTML = result.rows.length ? result.rows.map(r => `<div><code>${r.register}</code><span>${r.type}</span><b>${r.value}</b><small>${r.note}</small></div>`).join('') : '<p class="empty">选择响应报文后显示协议字段和寄存器解析。</p>'; $('parseBasis').textContent = p.detail + ' 寄存器/字段定义'; }
+-  function render() { $('baud').value = protocols[current].baud; selected = 1; framesCleared = false; renderMetrics(); renderFrames(); renderParse(); }
++  const read = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
++  const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
++  let zoom = Number(read('linkbus.zoom', '1'));
++  let dark = read('linkbus.theme', 'light') === 'dark';
++
+   function renderLibrary() {
+     const protocol = $('libraryProtocol').value;
+     const profile = $('libraryProfile').value;
+     const status = $('libraryStatus').value;
+     const query = $('librarySearch').value.trim().toLowerCase();
+     const rows = libraryEntries.filter(entry => {
+       const matchesProtocol = protocol === 'all' || entry.protocol === protocol;
+       const matchesProfile = profile === 'all' || entry.profileId === profile;
+       const matchesStatus = status === 'all' || entry.status === status;
+       const haystack = Object.values(entry).join(' ').toLowerCase();
+       return matchesProtocol && matchesProfile && matchesStatus && (!query || haystack.includes(query));
+     });
+     $('libraryCount').textContent = rows.length;
+     $('libraryEmpty').hidden = rows.length > 0;
+     $('libraryRows').innerHTML = rows.map(entry => `<tr><td><strong>${entry.id} · ${entry.profile}</strong><small>${entry.version}</small></td><td><code>${entry.address}</code></td><td>${entry.field}</td><td>${entry.type}<small>${entry.endian}</small></td><td>${entry.scale}</td><td>${entry.unit}</td><td><span class="access">${entry.access}</span></td><td>${entry.test}</td><td>${entry.source}</td><td><span class="status-tag ${entry.status}">${entry.status === 'source-confirmed' ? '文档确认' : entry.status === 'unsupported' ? '资料未定义' : '待实机确认'}</span></td><td><span class="hardware-tag">${entry.hardware}</span><small>production=${entry.productionEnabled}</small></td><td>${entry.difference}</td></tr>`).join('');
+   }
++
+   function refreshProfiles() {
+     const protocol = $('libraryProtocol').value;
+     const profiles = [...new Map(libraryEntries.filter(entry => protocol === 'all' || entry.protocol === protocol).map(entry => [entry.profileId, `${entry.profileId} · ${entry.version}`])).entries()];
++    const selected = $('libraryProfile').value;
+     $('libraryProfile').innerHTML = '<option value="all">全部 Profile</option>' + profiles.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
++    $('libraryProfile').value = profiles.some(([value]) => value === selected) ? selected : 'all';
+   }
+-  function switchView(view) {
+-    document.querySelectorAll('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === view));
+-    $('liveView').hidden = view !== 'live';
+-    $('protocolLibrary').hidden = view !== 'library';
+-    $('placeholderView').hidden = view === 'live' || view === 'library';
+-    if (view === 'library') renderLibrary();
+-    if (view !== 'live' && view !== 'library') $('placeholderTitle').textContent = { debug: '研发调试', service: '售后诊断', report: '报告' }[view] || '';
+-  }
++
+   function closeMenus() {
+     document.querySelectorAll('[data-menu-panel]').forEach(panel => { panel.hidden = true; });
+     document.querySelectorAll('[data-menu]').forEach(button => button.setAttribute('aria-expanded', 'false'));
+   }
++
+   function toggleMenu(name) {
+     const panel = document.querySelector(`[data-menu-panel="${name}"]`);
+     const open = panel.hidden;
+     closeMenus();
+     panel.hidden = !open;
+     document.querySelector(`[data-menu="${name}"]`).setAttribute('aria-expanded', String(open));
+   }
+-  function setConnected(next) {
+-    connected = next;
+-    $('sessionText').textContent = connected ? '模拟已连接' : '未连接设备';
+-    $('sessionState').classList.toggle('disconnected', !connected);
+-    $('communicationState').textContent = connected ? '通信正常' : '通信已断开';
+-    $('disconnectButton').textContent = connected ? '断开' : '连接';
+-  }
+-  function clearFrames() {
+-    framesCleared = true;
+-    $('frameList').innerHTML = '';
+-    $('parseState').textContent = '等待报文';
+-    $('rawHex').textContent = '—';
+-    $('parseRows').innerHTML = '<p class="empty">读取状态后显示协议字段和寄存器解析。</p>';
++
++  function applyZoom() {
++    zoom = Math.max(0.85, Math.min(1.2, Math.round(zoom * 100) / 100));
++    document.documentElement.style.setProperty('--ui-zoom', String(zoom));
++    write('linkbus.zoom', String(zoom));
+   }
+-  function readState() {
+-    setConnected(true);
+-    framesCleared = false;
+-    selected = 1;
+-    renderFrames();
+-    renderParse();
+-  }
+-  function exportFrames() {
+-    const profile = protocols[current];
+-    const csv = ['时间,方向,HEX报文,说明', ...profile.frames.map(frame => [frame.time, frame.dir, frame.hex, frame.label].map(value => `"${value}"`).join(','))].join('\n');
+-    const link = document.createElement('a');
+-    link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+-    link.download = `LINKBUS-${current}-frames.csv`;
+-    link.click();
+-    URL.revokeObjectURL(link.href);
++
++  function applyTheme() {
++    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
++    write('linkbus.theme', dark ? 'dark' : 'light');
+   }
++
+   function openDialog(title, html) {
+     $('dialogTitle').textContent = title;
+     $('dialogContent').innerHTML = html;
+     $('dialogBackdrop').hidden = false;
+   }
++
+   function closeDialog() { $('dialogBackdrop').hidden = true; }
+-  function runCommand(command) {
+-    closeMenus();
++
++  function runUtilityCommand(command) {
+     const view = command.startsWith('view-') ? command.slice(5) : null;
+-    if (view) return switchView(view);
+-    if (command === 'connect') return setConnected(true);
+-    if (command === 'disconnect') return setConnected(false);
+-    if (command === 'read-state') { switchView('live'); return readState(); }
+-    if (command === 'clear-frames') return clearFrames();
+-    if (command === 'export-frames') return exportFrames();
+-    if (command === 'generate-report') return openDialog('检测报告', `<dl class="dialog-facts"><div><dt>当前协议</dt><dd>${protocols[current].name}</dd></div><div><dt>连接状态</dt><dd>${connected ? '模拟已连接' : '未连接'}</dd></div><div><dt>报文数量</dt><dd>${framesCleared ? 0 : protocols[current].frames.length}</dd></div></dl>`);
+-    if (command === 'open-library-filter') { switchView('library'); $('librarySearch').focus(); return; }
+-    if (command === 'settings') return openDialog('设置', '<p>串口参数随当前协议自动载入。真实串口设置将在桌面宿主接入后开放。</p>');
+-    if (command === 'usage') return openDialog('使用说明', '<ol><li>选择协议和串口。</li><li>连接设备后读取状态。</li><li>在报文列表选择帧查看解析。</li><li>使用协议库核对字段来源和验证状态。</li></ol>');
+-    if (command === 'protocol-status') return openDialog('协议状态说明', '<p><b>文档确认</b>表示字段可追溯到协议资料；<b>待实机确认</b>表示仍需真实设备抓包验证。两者都不等同于产线放行。</p>');
+-    if (command === 'about') return openDialog('关于 LINKBUS', '<p>LINKBUS 485 控制器综合检测平台 · 方案 D</p><p>当前为协议与界面联调版本。</p>');
++    if (view) { document.querySelector(`[data-view="${view}"]`)?.click(); return true; }
++    if (command === 'theme-light' || command === 'theme-dark') { dark = command === 'theme-dark'; applyTheme(); return true; }
++    if (command === 'zoom-in') { zoom += 0.05; applyZoom(); return true; }
++    if (command === 'zoom-out') { zoom -= 0.05; applyZoom(); return true; }
++    if (command === 'zoom-reset') { zoom = 1; applyZoom(); return true; }
++    if (command === 'fullscreen') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); return true; }
++    if (command === 'open-library-filter') { document.querySelector('[data-view="library"]')?.click(); $('librarySearch').focus(); return true; }
++    if (command === 'settings') { openDialog('设置', '<p>串口参数随当前协议自动载入。修改参数后断开并重新连接生效。</p>'); return true; }
++    if (command === 'usage') { openDialog('使用说明', '<ol><li>选择协议、设备配置和串口。</li><li>连接设备后读取真实状态。</li><li>在报文列表选择帧查看解析。</li><li>使用协议库核对字段来源和验证状态。</li></ol>'); return true; }
++    if (command === 'troubleshooting') { openDialog('连接故障排查', '<p>先刷新串口列表，再检查设备供电、A/B 极性、共地、波特率和端口占用状态。</p>'); return true; }
++    if (command === 'protocol-status') { openDialog('协议状态说明', '<p><b>文档确认</b>表示字段可追溯到协议资料；<b>待实机确认</b>表示仍需真实设备抓包验证。两者都不等同于产线放行。</p>'); return true; }
++    if (command === 'about') { openDialog('关于 LINKBUS', '<p>LINKBUS 485 控制器综合检测平台 · 方案 D</p><p>当前为协议与界面联调版本。</p>'); return true; }
++    return false;
+   }
++
++  document.querySelectorAll('[data-menu]').forEach(button => button.addEventListener('click', event => { event.stopPropagation(); toggleMenu(button.dataset.menu); }));
++  document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click', () => {
++    if (runUtilityCommand(button.dataset.command)) closeMenus();
++  }));
+   $('protocol').addEventListener('change', event => {
+     if (!families.includes(event.target.value)) return;
+-    current = event.target.value;
+-    try { localStorage.setItem('linkbus.protocolFamily', current); } catch {}
+-    $('libraryProtocol').value = current;
++    $('libraryProtocol').value = event.target.value;
+     refreshProfiles();
+     renderLibrary();
+-    if (liveHost()) return;
+-    render();
+-  });
+-  document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => switchView(button.dataset.view)));
+-  document.querySelectorAll('[data-menu]').forEach(button => button.addEventListener('click', event => { event.stopPropagation(); toggleMenu(button.dataset.menu); }));
+-  document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click', () => runCommand(button.dataset.command)));
+-  $('libraryProtocol').addEventListener('change', event => {
+-    if (!families.includes(event.target.value)) return;
+-    $('protocol').value = event.target.value;
+-    $('protocol').dispatchEvent(new Event('change', { bubbles: true }));
+   });
++  $('libraryProtocol').addEventListener('change', () => { refreshProfiles(); renderLibrary(); });
+   $('libraryProfile').addEventListener('change', renderLibrary);
+   $('libraryStatus').addEventListener('change', renderLibrary);
+   $('librarySearch').addEventListener('input', renderLibrary);
+-  $('disconnectButton').addEventListener('click', () => setConnected(!connected));
+-  $('readStateButton').addEventListener('click', readState);
+-  $('clearFramesButton').addEventListener('click', clearFrames);
+-  $('exportFramesButton').addEventListener('click', exportFrames);
+-  $('reportButton').addEventListener('click', () => runCommand('generate-report'));
+   $('dialogClose').addEventListener('click', closeDialog);
+   $('dialogBackdrop').addEventListener('click', event => { if (event.target === $('dialogBackdrop')) closeDialog(); });
+   document.addEventListener('click', event => { if (!event.target.closest('.menu-root')) closeMenus(); });
+   document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeMenus(); closeDialog(); } });
+-  $('protocol').value = current;
+-  $('libraryProtocol').value = current;
+-  render();
++
++  applyTheme();
++  applyZoom();
++  $('libraryProtocol').value = families.includes($('protocol').value) ? $('protocol').value : 'xa';
+   refreshProfiles();
+   renderLibrary();
+ })();
+diff --git "a/\347\225\214\351\235\242\346\226\271\346\241\210D/protocol-data.js" "b/\347\225\214\351\235\242\346\226\271\346\241\210D/protocol-data.js"
+index 638fca7..28cc9c0 100644
+--- "a/\347\225\214\351\235\242\346\226\271\346\241\210D/protocol-data.js"
++++ "b/\347\225\214\351\235\242\346\226\271\346\241\210D/protocol-data.js"
+@@ -1,28 +1,16 @@
+ (function (root) {
+   const common = {
+-    xa: { name: '小安科技', detail: 'UART-485 · V1.32', baud: 9600, metrics: { voltage: '48.6 V', current: '0.0 A', speed: '0 km/h', passenger: '正常' }, frames: [
+-      { time: '10:21:40.886', dir: 'TX', hex: 'AA 55 10 11 00 21', label: '读取控制器状态' },
+-      { time: '10:21:40.897', dir: 'RX', hex: 'AA 55 10 11 10 07 01 01 10 01 E6 00 00 00 00 00 00 00 00 00 0A 3B', label: '控制器状态响应', valid: true, rows: [['帧头', 'Uint16', 'AA 55', '固定帧头'], ['0x11', 'Uint8', 'V7', '协议版本'], ['数据[4:5]', 'Uint16', '48.6 V', '实时电压'], ['数据[6:7]', 'Uint16', '0.0 A', '实时电流'], ['数据[10]', 'Uint8', '0 km/h', '实时速度'], ['状态位', 'Bit', '正常', '防载人状态']] },
+-    ] },
+-    tb: { name: '泰比特', detail: 'MODBUS RTU · V1.1.10', baud: 9600, metrics: { voltage: '48.4 V', current: '1.8 A', speed: '12 km/h', passenger: '已载人' }, frames: [
+-      { time: '10:22:08.201', dir: 'TX', hex: '04 03 A1 01 00 02 E6 66', label: '读取故障与状态' },
+-      { time: '10:22:08.219', dir: 'RX', hex: '04 03 04 00 00 00 42 3A 6D', label: 'A101-A102 响应', valid: true, rows: [['0xA101', 'Uint16', '无故障', '车辆故障'], ['0xA102', 'Bit6', '已载人', '载人状态'], ['0xA102', 'Bit1', '运行中', '电机运行状态'], ['CRC16', 'Uint16', '通过', '低字节在前']] },
+-    ] },
+-    om: { name: '欧米 IoT', detail: 'RS-485 · V1.0.2', baud: 9600, metrics: { voltage: '38.1 V', current: '0.6 A', speed: '25 km/h', passenger: '协议不支持' }, frames: [
+-      { time: '10:23:11.005', dir: 'TX', hex: '5A 10 00 10', label: '读取整车状态' },
+-      { time: '10:23:11.023', dir: 'RX', hex: '5A 10 0A 5A 19 01 00 7D 01 7D 01 00 30 8F', label: '整车状态响应', valid: true, rows: [['数据[0]', 'Uint8', '90 %', '整车电量'], ['数据[1]', 'Uint8', '25 km/h', '实时速度'], ['数据[4:5]', 'Uint16 LE', '38.1 V', '电池电压'], ['载人字段', '—', '协议不支持', '原协议无定义']] },
+-    ] },
+-    aio: { name: '一体机', detail: 'MODBUS RTU · 2026-04-15', baud: 115200, metrics: { voltage: '52.7 V', current: '3.2 A', motorTemp: '46 ℃', controllerTemp: '39 ℃' }, frames: [
+-      { time: '10:24:32.401', dir: 'TX', hex: '01 03 01 00 00 06 C4 34', label: '读取电机状态寄存器' },
+-      { time: '10:24:32.418', dir: 'RX', hex: '01 03 0C 14 96 01 40 03 2A 59 60 00 00 20 00 A4 F1', label: '0x0100-0x0105 响应', valid: true, rows: [['0x0100', 'Uint16', '52.70 V', '母线电压 · 0.01V'], ['0x0101', 'Uint16', '3.20 A', '母线电流 · 0.01A'], ['0x0103.L', 'Uint8', '46 ℃', '电机温度 · 原值-50'], ['0x0103.H', 'Uint8', '39 ℃', '电控温度 · 原值-50'], ['0x0104', 'Bit16', '无故障', '故障状态'], ['CRC16', 'Uint16', '通过', '低字节在前']] },
+-    ] },
++    xa: { name: '小安科技', detail: 'UART-485 · V1.32', baud: 9600, metrics: { voltage: '48.6 V', current: '0.0 A', speed: '0 km/h', passenger: '正常' } },
++    tb: { name: '泰比特', detail: 'MODBUS RTU · V1.1.10', baud: 9600, metrics: { voltage: '48.4 V', current: '1.8 A', speed: '12 km/h', passenger: '已载人' } },
++    om: { name: '欧米 IoT', detail: 'RS-485 · V1.0.2', baud: 9600, metrics: { voltage: '38.1 V', current: '0.6 A', speed: '25 km/h', passenger: '协议不支持' } },
++    aio: { name: '一体机', detail: 'MODBUS RTU · 2026-04-15', baud: 115200, metrics: { voltage: '52.7 V', current: '3.2 A', motorTemp: '46 ℃', controllerTemp: '39 ℃' } },
+   };
+   const labels = { voltage: ['实时电压', 'V'], current: ['实时电流', 'A'], speed: ['实时速度', 'km/h'], passenger: ['防载人', ''], motorTemp: ['电机温度', '℃'], controllerTemp: ['电控温度', '℃'] };
+   const libraryEntries = [
+     { protocol: 'xa', profile: '小安科技', version: 'UART-485 · V1.32', address: '0x11', field: 'voltage · 数据[4:5]', type: 'Uint16 · BE', scale: '0.1', unit: 'V', access: 'R', test: '实时电压', source: 'S1 p.5–8', status: 'source-confirmed', hardware: '待验证', difference: 'payload V5/V6/V7 长度不同' },
+     { protocol: 'xa', profile: '小安科技', version: 'UART-485 · V1.32', address: '0x15', field: 'softStart', type: 'Uint8', scale: '1', unit: '枚举', access: 'R/W', test: '缓启动参数', source: 'S1 p.9', status: 'source-confirmed', hardware: '待验证', difference: '写入后需读取确认' },
+     { protocol: 'tb', profile: '泰比特', version: 'MODBUS · V1.1.10', address: 'A101', field: 'faultStatus · bit0–15', type: 'Uint16 · BE', scale: '1', unit: '位状态', access: 'R', test: '故障信息', source: 'S5 p.5–7', status: 'source-confirmed', hardware: '待验证', difference: '仅采用 V1.1.10 当前位定义' },
+     { protocol: 'tb', profile: '泰比特', version: 'MODBUS · V1.1.10', address: 'A10A', field: 'tailLamp / flashes', type: 'Uint8×2', scale: '1', unit: '开关 / 次', access: 'R/W', test: '尾灯测试', source: 'S5 p.8', status: 'needs-hardware', hardware: '待验证', difference: '高低字节分别定义' },
+     { protocol: 'om', profile: '欧米 IoT', version: 'RS-485 · V1.0.2', address: '0x20', field: 'faultCode', type: 'Uint8', scale: '1', unit: '枚举', access: 'R', test: '故障信息', source: 'S2 p.4', status: 'source-confirmed', hardware: '待验证', difference: '无从站地址字段' },
+     { protocol: 'om', profile: '欧米 IoT', version: 'RS-485 · V1.0.2', address: '0x21', field: 'softwareVersion', type: 'Uint16 · LE', scale: 'BCD/拆分', unit: '版本', access: 'R', test: '设备信息', source: 'S2 p.4', status: 'source-confirmed', hardware: '待验证', difference: '多字节字段为小端' },
+     { protocol: 'aio', profile: '一体机', version: 'MODBUS · 2026-04-15', address: '0x0100', field: 'busVoltage', type: 'Uint16 · BE', scale: '0.01', unit: 'V', access: 'R', test: '实时电压', source: 'S8 p.6', status: 'source-confirmed', hardware: '待验证', difference: '通用 / 台铃 / 华慧共用基础区' },
+diff --git "a/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/delivery-ui.test.mjs" "b/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/delivery-ui.test.mjs"
+index 071c821..9c0653c 100644
+--- "a/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/delivery-ui.test.mjs"
++++ "b/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/delivery-ui.test.mjs"
+@@ -1,14 +1,33 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { readFile } from 'node:fs/promises';
+ 
++test('production scripts contain no simulated connection owner', async () => {
++  const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
++  assert.doesNotMatch(app, /模拟已连接|connected\s*=\s*!connected|protocols\[current\]\.frames/);
++});
++
++test('protocol display metadata exposes four families without runtime frame arrays', async () => {
++  await import(`../protocol-data.js?delivery-ui=${Date.now()}`);
++  const protocols = globalThis.LinkbusProtocolView.protocols;
++
++  assert.deepEqual(Object.keys(protocols), ['xa', 'tb', 'om', 'aio']);
++  for (const [family, metadata] of Object.entries(protocols)) {
++    assert.equal(Object.hasOwn(metadata, 'frames'), false, `${family} must not expose runtime frames`);
++  }
++  assert.deepEqual(
++    { name: protocols.aio.name, detail: protocols.aio.detail, baud: protocols.aio.baud },
++    { name: '一体机', detail: 'MODBUS RTU · 2026-04-15', baud: 115200 },
++  );
++});
++
+ test('product UI keeps all four protocol choices in every protocol selector', async () => {
+   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+   for (const id of ['protocol', 'libraryProtocol', 'debugProtocol', 'serviceProtocol']) {
+     const select = html.match(new RegExp(`<select id="${id}">([\\s\\S]*?)<\\/select>`))?.[1] || '';
+     assert.deepEqual([...select.matchAll(/value="(xa|tb|om|aio)"/g)].map(match => match[1]), ['xa', 'tb', 'om', 'aio']);
+   }
+   assert.doesNotMatch(html, /模拟只读请求|演示数据 · 当前未连接真实串口|诊断只读取当前模拟响应/);
+ });
+ 
+ test('device selector code uses protocol roles instead of profile-role cartesian products', async () => {
+diff --git "a/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/protocol-view.test.mjs" "b/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/protocol-view.test.mjs"
+index aa75031..9ed5988 100644
+--- "a/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/protocol-view.test.mjs"
++++ "b/\347\225\214\351\235\242\346\226\271\346\241\210D/tests/protocol-view.test.mjs"
+@@ -1,17 +1,22 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { protocols, metricsFor, parseFrame } from '../protocol-view.mjs';
++import { metricsFor, parseFrame } from '../protocol-view.mjs';
+ 
+ test('小安、泰比特、欧米显示电压电流速度和防载人', () => {
+   for (const id of ['xa','tb','om']) assert.deepEqual(metricsFor(id).map(x=>x.key), ['voltage','current','speed','passenger']);
+ });
+ 
+ test('一体机将速度和防载人替换为电机与电控温度', () => {
+   assert.deepEqual(metricsFor('aio').map(x=>x.key), ['voltage','current','motorTemp','controllerTemp']);
+ });
+ 
+ test('报文解析使用当前协议的字段定义', () => {
+-  assert.equal(parseFrame('tb', protocols.tb.frames[1]).rows[0].register, '0xA101');
+-  assert.equal(parseFrame('aio', protocols.aio.frames[1]).rows[0].register, '0x0100');
++  const frames = {
++    tb: { valid: true, rows: [['0xA101', 'Uint16', '无故障', '车辆故障']] },
++    aio: { valid: true, rows: [['0x0100', 'Uint16', '52.70 V', '母线电压 · 0.01V']] },
++  };
++
++  assert.equal(parseFrame('tb', frames.tb).rows[0].register, '0xA101');
++  assert.equal(parseFrame('aio', frames.aio).rows[0].register, '0x0100');
+ });
+ 

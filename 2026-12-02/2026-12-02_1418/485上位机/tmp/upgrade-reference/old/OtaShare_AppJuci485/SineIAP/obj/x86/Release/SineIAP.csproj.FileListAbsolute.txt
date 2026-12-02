@@ -1,0 +1,9 @@
+F:\Work\SineIAP\SineIAP\bin\Release\SineIAP.exe
+F:\Work\SineIAP\SineIAP\bin\Release\SineIAP.pdb
+F:\Work\SineIAP\SineIAP\obj\x86\Release\ResolveAssemblyReference.cache
+F:\Work\SineIAP\SineIAP\obj\x86\Release\SineIAP.MainForm.resources
+F:\Work\SineIAP\SineIAP\obj\x86\Release\SineIAP.Properties.Resources.resources
+F:\Work\SineIAP\SineIAP\obj\x86\Release\GenerateResource.read.1.tlog
+F:\Work\SineIAP\SineIAP\obj\x86\Release\GenerateResource.write.1.tlog
+F:\Work\SineIAP\SineIAP\obj\x86\Release\SineIAP.exe
+F:\Work\SineIAP\SineIAP\obj\x86\Release\SineIAP.pdb

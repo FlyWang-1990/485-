@@ -1,0 +1,1 @@
+.debug-toolbar,.service-toolbar{flex-direction:row;justify-content:flex-start;align-items:flex-end}.debug-toolbar label,.service-toolbar label{flex:0 0 auto}.debug-toolbar .debug-search{flex:1 1 180px}.service-toolbar label:nth-child(2){flex:1 1 180px}

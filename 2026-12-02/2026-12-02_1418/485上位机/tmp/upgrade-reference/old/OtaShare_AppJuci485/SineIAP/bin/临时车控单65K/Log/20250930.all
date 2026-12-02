@@ -1,0 +1,74 @@
+﻿			
+
+
+[20250930,09:56:58]:
+
+
+
+[20250930,09:56:58]:
+
+selected device, MCU-XiaoAn, bps=9600
+test:
+AA 55 10 11 00 21 
+AA 55 10 11 0F 06 09 25 02 01 CB 00 00 00 00 00 00 00 00 00 32 
+
+Information信息:
+
+Test OK 通路正常。车控版本：0.0.002 
+
+test:
+AA 55 10 11 00 21 
+AA 55 10 11 0F 06 09 25 02 01 CB 00 00 00 00 00 00 00 00 00 32 
+
+Information信息:
+
+Test OK 通路正常。车控版本：0.0.002 
+
+open  file：
+D:\Work\Source\OtaVcuMcu\OtaVcuMcu_AppJuci485\SineIAP\bin\Debug
+EncryptionMcu.bin
+bytes        = 0x66B0
+blocks       = 0x6E
+CRC32        = 0x13A632
+test:
+AA 55 10 11 00 21 
+AA 55 10 11 0F 06 09 25 02 01 CB 00 00 00 00 00 00 00 00 00 32 
+
+Information信息:
+
+Test OK 通路正常。车控版本：0.0.002 
+
+open  file：
+D:\Work\Source\OtaVcuMcu\OtaVcuMcu_AppJuci485\SineIAP\bin\Debug
+EncryptionMcu.bin
+bytes        = 0x66B0
+blocks       = 0x6E
+CRC32        = 0x13A632
+test:
+AA 55 10 11 00 21 
+AA 55 10 11 0F 06 09 25 02 01 CB 00 00 00 00 00 00 00 00 00 32 
+
+Information信息:
+
+Test OK 通路正常。车控版本：0.0.002 
+
+open  file：
+D:\Work\Source\OtaVcuMcu\OtaVcuMcu_AppJuci485\SineIAP\bin\Debug
+EncryptionMcu.bin
+bytes        = 0x66B0
+blocks       = 0x6E
+CRC32        = 0x13A632
+test:
+AA 55 10 11 00 21 
+AA 55 10 11 0F 06 09 25 02 01 CB 00 00 00 00 00 00 00 00 00 32 
+
+Information信息:
+
+Test OK 通路正常。车控版本：0.0.002 
+
+open  file：
+D:\Work\Source\OtaVcuMcu\OtaVcuMcu_AppJuci485\SineIAP\bin\Debug
+EncryptionMcu.bin
+bytes        = 0x66B0
+blocks       = 0x6E
+CRC32        = 0x13A632
