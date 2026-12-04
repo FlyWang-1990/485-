@@ -13,12 +13,22 @@
   let followLatestFrame = true;
   let pollTimer = null;
   let pollInFlight = null;
+  let activePollInFlight = null;
+  let activePollIndex = 0;
+  let activePollAt = 0;
   let serialOperationEpoch = 0;
   let activeConnection = null;
   let frameDirection = 'all';
   const FRAME_RENDER_LIMIT = 240;
   const PARSER_RENDER_LIMIT = 30;
-  const createProtocolStream = protocol => protocol === 'xa' ? new globalThis.LinkbusXiaoanStream() : new globalThis.LinkbusModbusStream(40);
+  const protocolAddresses = protocol => ({ tb: [0x03, 0x04, 0x05], aio: [0x01, 0x02, 0x03] }[protocol] || null);
+  const taiBitReadPlan = [
+    [0xA100, 1], [0xA101, 1], [0xA102, 1], [0xA103, 1],
+    [0xA108, 1], [0xA109, 1], [0xA300, 1], [0xA303, 1],
+    [0xA304, 2], [0xA315, 1], [0xA316, 1], [0xA317, 1],
+    [0xA318, 1], [0xA319, 1],
+  ];
+  const createProtocolStream = protocol => protocol === 'xa' ? new globalThis.LinkbusXiaoanStream() : new globalThis.LinkbusModbusStream(40, protocolAddresses(protocol));
   let stream = createProtocolStream('xa');
   const modbusRequests = globalThis.LinkbusLiveUiModel.createModbusRequestTracker();
   let latestHardwareFrame = null;
@@ -83,6 +93,7 @@
     else list.scrollTop = previousScrollTop;
   }
   function renderSelectedFrame() {
+    const parseRoot = $('parseRowsContent') || $('parseRows');
     const parserDirection = $('parserDirection').value;
     const sessionFrames = runtimeFrames();
     const visible = globalThis.LinkbusLiveUiModel.recentParsedFrames(sessionFrames, currentProtocol(), parserDirection, PARSER_RENDER_LIMIT);
@@ -92,7 +103,7 @@
     const rowHasCurrentFault = row => globalThis.LinkbusFaultUiModel.rowIsActive(row) && activeFaults.some(item => globalThis.LinkbusFaultUiModel.rowMatchesFault(row, item));
     const frameHasCurrentFault = frame => (frame.rows || []).some(rowHasCurrentFault);
     if (!visible.length) {
-      $('parseRows').innerHTML = '<p class="empty">当前筛选条件下没有可解析报文。</p>';
+      parseRoot.innerHTML = '<p class="empty">当前筛选条件下没有可解析报文。</p>';
       $('parseBasis').textContent = `${protocols[currentProtocol()].detail} · 当前协议库`;
       return;
     }
@@ -105,20 +116,25 @@
       }).filter(Boolean);
       return paired.length ? paired : [{ direction: frame.dir, hex: frame.hex }];
     };
-    $('parseRows').innerHTML = visible.map(frame => {
+    parseRoot.innerHTML = visible.map(frame => {
       const rows = frame.rows || [];
       const frameFault = frameHasCurrentFault(frame);
       const title = frame.dir === 'TX' ? '发送 TX' : '接收 RX';
       const summary = [frame.time, frame.checksum, `${rows.length} 项`].filter(Boolean).join(' · ');
       const meta = frame.meta || {};
-      const groupTitle = [title, meta.deviceAddress && `设备${meta.deviceAddress}`, meta.functionCode && `功能码${meta.functionCode}`, meta.startAddress && meta.startAddress !== '0x0000' && `起始${meta.startAddress}`, meta.registerCount ? `${meta.registerCount}项` : ''].filter(Boolean).join(' · ');
+      const groupTitle = [title, meta.deviceAddress && `设备${meta.deviceAddress}`, meta.functionCode && `功能码${meta.functionCode}`, meta.startAddress && meta.startAddress !== '0x0000' && `起始${meta.startAddress}`, meta.registerValue && `写入${meta.registerValue}`, meta.registerCount ? `${meta.registerCount}项` : ''].filter(Boolean).join(' · ');
+      const checksumInvalid = /错误|无效|invalid/i.test(frame.checksum || '');
+      if (checksumInvalid) {
+        const direction = String(frame.dir || 'RX').toUpperCase();
+        return `<div class="parse-sequence"><div class="parse-error-line direction-${direction.toLowerCase()}" data-direction="${escapeHtml(direction)}"><time>[${escapeHtml(frame.time)}]</time><b>CRC校验失败</b><span>${escapeHtml(frame.notice || '字节段可能从报文中间开始，已停止字段解析')}</span><code>${escapeHtml(frame.hex)}</code></div></div>`;
+      }
       const body = rows.length ? rows.map(row => {
-        const parsedValue = row.type === 'Bit' && row.rawValue !== undefined ? row.rawValue : row.value;
+        const parsedValue = row.value;
         const rowKind = row.type === 'Bit' ? 'parse-bit-row' : row.type === '综合状态' ? 'parse-summary-row' : 'parse-register-row';
         return `<div class="parse-row ${rowKind} tone-${escapeHtml(row.tone || 'normal')} ${rowHasCurrentFault(row) ? 'fault-byte-active' : ''}"><code>${escapeHtml(row.bytes || row.register || '—')}</code><span>${escapeHtml(row.type || '—')}</span><span>${escapeHtml(row.unit || '~')}</span><span>${escapeHtml(row.field || row.register || '—')}</span><b>${escapeHtml(parsedValue ?? '—')}</b><strong>${escapeHtml(row.status || '—')}</strong><small>${escapeHtml(row.description || row.note || '—')}</small></div>`;
       }).join('') : `<p class="empty">${escapeHtml(frame.notice || (frame.source === 'device' ? '已记录真实字节流；当前协议库暂不能确认字段映射。' : '当前协议库不能确认此报文的字段映射。'))}</p>`;
       const direction = frame.dir.toLowerCase();
-      const checksumTone = /错误|无效|invalid/i.test(frame.checksum || '') ? 'checksum-error' : /通过|valid/i.test(frame.checksum || '') ? 'checksum-valid' : 'checksum-unknown';
+      const checksumTone = /通过|valid/i.test(frame.checksum || '') ? 'checksum-valid' : 'checksum-unknown';
       const raw = wireLines(frame).map(line => {
         const lineDirection = line.direction.toUpperCase();
         const lineTone = lineDirection.toLowerCase();
@@ -133,8 +149,12 @@
     }).join('');
     const latest = visible.at(-1);
     $('parseBasis').textContent = latest.source === 'import' ? `${protocols[latest.protocol].detail} · 导入校验` : `${protocols[currentProtocol()].detail} · ${runtimeSession().detectedProfile || '自动识别中'}`;
-    $("parseRows").ondblclick = () => $("parseRows").classList.toggle("expanded");
-    if (followLatestFrame) requestAnimationFrame(() => { $("parseRows").scrollTop = $("parseRows").scrollHeight; });
+    $("parseRows").ondblclick = event => { if (!event.target.closest('button')) $("parseRows").classList.toggle("expanded"); };
+    if (followLatestFrame) requestAnimationFrame(() => {
+      parseRoot.scrollTop = parseRoot.scrollHeight;
+      const parserSurface = $('parseRows');
+      if (parserSurface && parserSurface !== parseRoot) parserSurface.scrollTop = parserSurface.scrollHeight;
+    });
   }
 
   function rememberModbusRequest(request, timestamp) {
@@ -180,11 +200,18 @@
     if (snapshot?.connected !== true) return null;
     const port = normalizePort(snapshot.port || snapshot.requestedPort);
     const connectedAt = Number(snapshot.connectedAt);
-    return port && Number.isFinite(connectedAt) && connectedAt > 0 ? { port, connectedAt } : null;
+    const connectionGeneration = Number(snapshot.connectionGeneration);
+    if (!port || !Number.isFinite(connectedAt) || connectedAt <= 0) return null;
+    return Number.isInteger(connectionGeneration) && connectionGeneration > 0
+      ? { port, connectedAt, connectionGeneration }
+      : { port, connectedAt };
   }
 
   function sameConnection(left, right) {
-    return left === right || Boolean(left && right && left.port === right.port && left.connectedAt === right.connectedAt);
+    return left === right || Boolean(left && right
+      && left.port === right.port
+      && left.connectedAt === right.connectedAt
+      && (left.connectionGeneration || 0) === (right.connectionGeneration || 0));
   }
 
   function invalidateSerialOperations() {
@@ -200,11 +227,16 @@
     if (activeConnection || runtime.connected) globalThis.LinkbusRuntime.transition({ type: 'serial-disconnected' });
     activeConnection = null;
     if (nextConnection) {
+      const generation = nextConnection.connectionGeneration > 0
+        ? { connectionGeneration: nextConnection.connectionGeneration }
+        : {};
       globalThis.LinkbusRuntime.transition({
         type: 'serial-connected',
         port: nextConnection.port,
         connectedAt: nextConnection.connectedAt,
+        ...generation,
         serial: {
+          ...generation,
           baud: Number($('baud').value),
           dataBits: Number($('dataBits').value),
           stopBits: $('stopBits').value,
@@ -373,6 +405,75 @@
     return response.json();
   }
 
+  function modbusCrc(bytes) {
+    let crc = 0xFFFF;
+    for (const value of bytes) {
+      crc ^= value;
+      for (let bit = 0; bit < 8; bit += 1) crc = (crc & 1) ? ((crc >> 1) ^ 0xA001) : (crc >> 1);
+    }
+    return crc & 0xFFFF;
+  }
+
+  function buildModbusRead(slave, start, count) {
+    const request = [slave, 0x03, (start >> 8) & 0xFF, start & 0xFF, (count >> 8) & 0xFF, count & 0xFF];
+    const crc = modbusCrc(request);
+    return [...request, crc & 0xFF, (crc >> 8) & 0xFF];
+  }
+
+  function applyProtocolPollingMode() {
+    const activeOption = $('pollMode').querySelector('option[value="active"]');
+    const enabled = currentProtocol() === 'tb';
+    activeOption.disabled = !enabled;
+    activeOption.textContent = enabled ? '主动轮询（泰比特只读）' : '主动轮询（当前协议未放行）';
+    $('pollMode').value = enabled ? 'active' : 'passive';
+    activePollIndex = 0;
+    activePollAt = 0;
+  }
+
+  async function runActivePoll(force = false) {
+    if (activePollInFlight) return activePollInFlight;
+    const runtime = runtimeSession();
+    if (paused || currentProtocol() !== 'tb' || $('pollMode').value !== 'active' || state.connected !== true || runtime.connected !== true) return null;
+    const now = Date.now();
+    if (!force && now - activePollAt < 350) return null;
+    const [start, count] = taiBitReadPlan[activePollIndex % taiBitReadPlan.length];
+    activePollIndex = (activePollIndex + 1) % taiBitReadPlan.length;
+    activePollAt = now;
+    const slave = Number.parseInt($('modbusSlave').value || '04', 16);
+    const data = buildModbusRead(slave, start, count);
+    const request = (async () => {
+      const result = await api('/api/serial/write', 'POST', {
+        data,
+        port: state.port,
+        connectedAt: state.connectedAt,
+        connectionGeneration: state.connectionGeneration,
+        avoid: true,
+        idleMs: 20,
+        maxWaitMs: 300,
+      });
+      if (result?.error) throw new Error(result.error);
+      const timestamp = Date.now();
+      handleCompleteFrame({
+        kind: 'request',
+        bytes: data,
+        hex: data.map(value => value.toString(16).padStart(2, '0').toUpperCase()).join(' '),
+        checksum: 'valid',
+      }, timestamp, state.port);
+      flushDeviceRuntimeBatch();
+      renderFrames();
+      renderSelectedFrame();
+      return result;
+    })();
+    activePollInFlight = request;
+    try { return await request; }
+    catch (error) {
+      state = { ...state, error: `主动只读轮询失败：${error.message}` };
+      renderStatus();
+      return null;
+    }
+    finally { if (activePollInFlight === request) activePollInFlight = null; }
+  }
+
   function updatePorts(ports) {
     const select = $('serialPort');
     const previous = select.value;
@@ -407,6 +508,7 @@
       await scanPorts();
       return showMessage('请选择串口', '先点“刷新”，选择 Windows 当前实际枚举到的 COM 端口。若列表为空，请检查 USB-RS485 转换器、驱动和设备管理器。');
     }
+    applyProtocolSerialDefaults();
     const config = { port: $('serialPort').value, baud: Number($('baud').value), dataBits: Number($('dataBits').value), stopBits: $('stopBits').value, parity: $('parity').value, flow: '无' };
     const operationEpoch = invalidateSerialOperations();
     try {
@@ -439,6 +541,8 @@
     state = { ...state, connected: false };
     transitionSerialState(state);
     renderStatus();
+    renderFrames();
+    renderSelectedFrame();
   }
 
   async function pollStatus() {
@@ -450,7 +554,7 @@
         const snapshot = await api(`/api/serial/status?sinceRx=${rxCursor}&sinceEvent=${eventCursor}`);
         if (operationEpoch !== serialOperationEpoch) return;
         state = snapshot;
-        transitionSerialState(snapshot);
+        const connectionChanged = transitionSerialState(snapshot);
         updatePorts(snapshot.ports);
         for (const item of snapshot.rx || []) {
           const sequence = Number(item.seq);
@@ -464,18 +568,23 @@
             for (const result of results) handleXiaoanFrame(result, item.ts, item.port);
           } else if (['tb', 'aio'].includes(currentProtocol())) {
             const results = stream.push(bytes, item.ts);
-            for (const result of results) result.kind === 'residual' ? handleUnverifiedBlock(result.bytes, item.ts, item.port) : handleCompleteFrame(result, item.ts, item.port);
+            for (const result of results) {
+              if (result.kind === 'residual') continue;
+              handleCompleteFrame(result, item.ts, item.port);
+            }
           } else handleUnverifiedBlock(bytes, item.ts, item.port);
         }
         flushDeviceRuntimeBatch();
         for (const item of snapshot.events || []) eventCursor = Math.max(eventCursor, item.seq);
         renderStatus();
-        if ((snapshot.rx || []).length && !paused) { renderFrames(); renderSelectedFrame(); }
+        if (connectionChanged || ((snapshot.rx || []).length && !paused)) { renderFrames(); renderSelectedFrame(); }
+        await runActivePoll();
       } catch (error) {
         if (operationEpoch !== serialOperationEpoch) return;
         state = { ...state, connected: false, error: error.message };
-        transitionSerialState(state);
+        const connectionChanged = transitionSerialState(state);
         renderStatus();
+        if (connectionChanged) { renderFrames(); renderSelectedFrame(); }
       }
     })();
     pollInFlight = request;
@@ -571,6 +680,25 @@
     download(`LINKBUS-${currentProtocol()}-frames.csv`, '\ufeff' + rows.map(row => row.map(quote).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
   }
 
+  function exportParsedMetadata() {
+    const rows = runtimeFrames().flatMap(frame => (frame.rows || []).map(row => ({
+      timestamp: frame.ts,
+      time: frame.time,
+      direction: frame.dir,
+      protocol: frame.protocol,
+      checksum: frame.checksum,
+      hex: frame.hex,
+      bytes: row.bytes || row.register || '—',
+      type: row.type || '—',
+      unit: row.unit || '~',
+      field: row.field || row.register || '—',
+      value: row.value ?? '—',
+      status: row.status || '—',
+      description: row.description || row.note || '—',
+    })));
+    download(`LINKBUS-${currentProtocol()}-parsed-metadata.json`, JSON.stringify(rows, null, 2), 'application/json;charset=utf-8');
+  }
+
   function exportJsonl() { const sessionFrames = runtimeFrames(); download(`LINKBUS-${currentProtocol()}-frames.jsonl`, sessionFrames.map(frame => JSON.stringify(frame)).join('\n') + (sessionFrames.length ? '\n' : ''), 'application/x-ndjson;charset=utf-8'); }
 
   function crc32(bytes) {
@@ -625,7 +753,7 @@
     if (name === 'scan-ports') return scanPorts();
     if (name === 'connect') return connect();
     if (name === 'disconnect') return disconnect();
-    if (name === 'read-state') return showMessage('当前轮询状态', $('pollMode').value === 'passive' ? '当前为被动监听，不会向控制器发送请求。串口连接后只有设备主动发出的字节才会出现在真实 RX。' : '当前协议没有已放行的主动只读轮询命令，发送被门禁阻止。');
+    if (name === 'read-state') return runActivePoll(true);
     if (name === 'export-frames') return exportCsv();
     if (name === 'export-jsonl') return exportJsonl();
     if (name === 'generate-report') return exportReportHtml();
@@ -669,10 +797,18 @@
   $('sessionFileInput').accept = '.zip,.json,.jsonl,.csv,.txt';
   $('sessionFileInput').addEventListener('change', event => readTextFile(event.target.files[0], true));
   $('frameFileInput').addEventListener('change', event => readTextFile(event.target.files[0]));
+  function applyProtocolSerialDefaults() {
+    const profile = protocols[currentProtocol()];
+    $('baud').value = String(profile.baud);
+    if (!profile.serial) return;
+    $('dataBits').value = String(profile.serial.dataBits);
+    $('parity').value = profile.serial.parity;
+    $('stopBits').value = profile.serial.stopBits;
+  }
   $('protocol').addEventListener('change', () => {
     globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: currentProtocol() });
-    $('pollMode').value = 'passive';
-    $('baud').value = String(protocols[currentProtocol()].baud);
+    applyProtocolPollingMode();
+    applyProtocolSerialDefaults();
     resetRealSession();
     refreshProfiles();
     renderStatus();
@@ -693,7 +829,8 @@
     if (followLatestFrame && latestHardwareFrame) { selectedFrame = latestHardwareFrame; renderFrames(); renderSelectedFrame(); }
   });
   $('pollMode').addEventListener('change', () => {
-    if ($('pollMode').value === 'active') { $('pollMode').value = 'passive'; showMessage('主动轮询不可用', '当前协议的只读请求尚未完成目标设备匹配和实机验证，主动发送保持禁用。已停止旧轮询并切回被动监听。'); }
+    if ($('pollMode').value === 'active' && currentProtocol() !== 'tb') $('pollMode').value = 'passive';
+    activePollAt = 0;
   });
   $('clearFramesButton').addEventListener('click', event => { event.stopImmediatePropagation(); command('clear-frames'); }, true);
   $('exportFramesButton').addEventListener('click', event => { event.stopImmediatePropagation(); exportCsv(); }, true);
@@ -721,6 +858,7 @@
   stream = createProtocolStream(currentProtocol());
   deviceState = globalThis.LinkbusLiveDeviceState.createDeviceState(currentProtocol());
   refreshProfiles();
+  applyProtocolPollingMode();
   applyZoom(); applyTheme();
   renderStatus(); renderFrames(); renderSelectedFrame();
   scanPorts();

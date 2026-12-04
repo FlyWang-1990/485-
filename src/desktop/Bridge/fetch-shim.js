@@ -8,7 +8,10 @@
   var counter = 0;
 
   function hostPath(pathname) {
-    return pathname.indexOf("/api/serial/") === 0 || pathname === "/api/system/info";
+    return pathname.indexOf("/api/serial/") === 0 ||
+      pathname.indexOf("/api/parameters/") === 0 ||
+      pathname.indexOf("/api/upgrade/") === 0 ||
+      pathname === "/api/system/info";
   }
 
   function settle(id, payload) {
@@ -63,11 +66,12 @@
     return new Promise(function (resolve, reject) {
       var entry = { resolve: resolve, reject: reject, timer: null, signal: init.signal || null, onAbort: null };
       pending[id] = entry;
+      var timeoutMs = url.pathname.indexOf("/api/parameters/") === 0 ? 12000 : 5000;
       entry.timer = setTimeout(function () {
         if (!pending[id]) return;
         delete pending[id];
         reject(new Error("串口服务响应超时"));
-      }, 5000);
+      }, timeoutMs);
 
       var signal = init.signal;
       if (signal) {

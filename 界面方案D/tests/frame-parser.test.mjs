@@ -248,6 +248,25 @@ test('decodes real TB-110 Modbus 0x10 TX payloads into live semantic values', ()
   assert.equal(a300.meta.functionCode, '0x10');
 });
 
+test('Modbus 0x06 request exposes a register value instead of a fake register count', () => {
+  const bytes = Uint8Array.from([0x04, 0x06, 0xA1, 0x00, 0x1C, 0x04, 0x00, 0x00]);
+  let crc = 0xFFFF;
+  for (const byte of bytes.slice(0, -2)) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xA001 : crc >>> 1;
+  }
+  bytes[bytes.length - 2] = crc & 0xFF;
+  bytes[bytes.length - 1] = crc >> 8;
+
+  const result = parseLiveRequest('tb', 'TB-110', bytes);
+
+  assert.equal(result.checksum, 'valid');
+  assert.equal(result.meta.functionCode, '0x06');
+  assert.equal(result.meta.registerValue, '0x1C04');
+  assert.equal(result.rows.some(row => row.field === '寄存器数量' || row.register === '寄存器数量'), false);
+  assert.equal(result.rows.find(row => row.field === '写入值')?.value, '0x1C04');
+});
+
 test('TB passenger configuration never overwrites live overweight state', () => {
   const config = parseLiveRequest('tb', '', Uint8Array.from([0x04, 0x10, 0xA3, 0x18, 0x00, 0x01, 0x02, 0xA3, 0x00, 0x71, 0x22]));
   const bit9 = config.rows.find(row => row.register === '0xA318.bit9');

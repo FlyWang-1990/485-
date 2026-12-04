@@ -37,11 +37,7 @@ test('compiler parses only protocol-specific executable addresses', async () => 
     command: 0x12,
     field: 'speed',
   });
-  assert.deepEqual(parseParameterAddress({ protocol: 'xa', address: 'c=45 param.speed' }), {
-    kind: 'xiaan-json-field',
-    command: 45,
-    field: 'param.speed',
-  });
+  assert.equal(parseParameterAddress({ protocol: 'xa', address: 'c=45 param.speed' }), null);
   assert.equal(parseParameterAddress({ protocol: 'tb', address: 'A100.lo' }), null);
   assert.equal(parseParameterAddress({ protocol: 'aio', address: '0112/0113' }), null);
   assert.equal(parseParameterAddress({ protocol: 'xa', address: '0x17 magic=A5' }), null);
@@ -64,7 +60,7 @@ test('compiler excludes actions, workflows, debugging, and unsplit compound para
   const { compileParameterRegistry } = await import(compilerUrl);
   const base = {
     protocol: 'xa',
-    profileId: 'XA-D',
+    profileId: 'XA-L',
     version: 'test',
     type: 'integer',
     endian: 'JSON',
@@ -159,4 +155,36 @@ test('compiler parses raw offsets but keeps missing ranges blocked', async () =>
   assert.equal(compiled.range, null);
   assert.equal(compiled.encoding.complete, false);
   assert.deepEqual(compiled.encoding.blockers, ['range-or-enum-not-explicit']);
+});
+
+test('compiled execution records carry explicit transaction contracts and stay gated', async () => {
+  const { compileParameterRegistry } = await import(compilerUrl);
+  const rows = compileParameterRegistry([{
+    id: 'IG15',
+    protocol: 'aio',
+    profileId: 'IG-G',
+    field: '目标速度',
+    address: '0111',
+    type: 'u16',
+    endian: 'BE',
+    scale: '1；0–1500',
+    unit: '‰',
+    access: 'RW/动力',
+    status: 'needs-hardware-verification',
+    source: 'S8 p.8',
+    ledger: 'H18',
+  }]);
+
+  assert.equal(rows.length, 1);
+  const row = rows[0];
+  assert.equal(row.kind, 'parameter');
+  assert.equal(row.category, '行驶与动力');
+  assert.deepEqual(row.read, { kind: 'declared-unverified' });
+  assert.deepEqual(row.write, { kind: 'declared-unverified' });
+  assert.deepEqual(row.verify, { kind: 'readback-equals-target' });
+  assert.equal(row.validationEvidence.ledger, 'H18');
+  assert.equal(row.validationEvidence.source, 'S8 p.8');
+  assert.equal(row.hardwareVerified, false);
+  assert.equal(row.productionEnabled, false);
+  assert.equal(row.executable, false);
 });

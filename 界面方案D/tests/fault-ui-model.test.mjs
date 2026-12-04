@@ -116,7 +116,7 @@ test('frame detection marks only frames carrying active faults', () => {
 });
 
 test('all four supported protocol families expose documented fault catalogs', () => {
-  const cases = [['xa', 'XA-U'], ['tb', 'TB-110'], ['om', 'OM'], ['aio', 'IG-G']];
+  const cases = [['xa', 'XA-L'], ['tb', 'TB-110'], ['om', 'OM'], ['aio', 'IG-G']];
 
   for (const [protocol, profile] of cases) {
     const catalog = model.buildFaultCatalog(entries, protocol, profile);

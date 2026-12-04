@@ -3,7 +3,9 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using Linkbus.DesktopHost.Bridge;
+using Linkbus.DesktopHost.Parameters;
 using Linkbus.DesktopHost.Serial;
+using Linkbus.ProtocolCore.Serial;
 using Microsoft.Web.WebView2.Core;
 
 namespace Linkbus.DesktopHost;
@@ -11,9 +13,14 @@ namespace Linkbus.DesktopHost;
 public partial class MainWindow : Window
 {
     private readonly SerialHost _serial = new();
+    private readonly SerialTransactionCoordinator _transactions;
+    private readonly ParameterTransactionService _parameters;
 
     public MainWindow()
     {
+        _transactions = new SerialTransactionCoordinator(_serial.ConnectionToken());
+        _serial.ConnectionChanged += _transactions.UpdateConnection;
+        _parameters = new ParameterTransactionService(_serial, _transactions);
         InitializeComponent();
         Loaded += OnLoaded;
         Closed += OnClosed;
@@ -47,7 +54,7 @@ public partial class MainWindow : Window
                 CoreWebView2HostResourceAccessKind.DenyCors);
 
             await core.AddScriptToExecuteOnDocumentCreatedAsync(LoadShim());
-            new PageBridge(core, _serial, Dispatcher).Attach();
+            new PageBridge(core, _serial, _parameters, _transactions, Dispatcher).Attach();
 
             core.Navigate("https://app.local/index.html");
         }
@@ -97,6 +104,8 @@ public partial class MainWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _parameters.Dispose();
+        _serial.ConnectionChanged -= _transactions.UpdateConnection;
         _serial.Dispose();
         Web.Dispose();
     }

@@ -8,19 +8,27 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>Linkbus485</AssemblyName>
     <RootNamespace>Linkbus.DesktopHost</RootNamespace>
-    <Version>0.1.0-runtime.20261129</Version>
+    <Version>0.1.12-taibit-parameter-catalog.20261203</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Bridge\fetch-shim.js" />
+    <Content Include="Protocols\parameter-execution-registry.json" Link="ui\parameter-execution-registry.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Always</CopyToPublishDirectory>
+    </Content>
     <Content Include="..\..\界面方案D\*.html;..\..\界面方案D\*.css;..\..\界面方案D\*.js"
              Link="ui\%(Filename)%(Extension)">
       <CopyToOutputDirectory Condition="'$(Configuration)' == 'Release'">Always</CopyToOutputDirectory>
       <CopyToOutputDirectory Condition="'$(Configuration)' != 'Release'">PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>Always</CopyToPublishDirectory>
     </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\core\Linkbus.ProtocolCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

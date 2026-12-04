@@ -6,6 +6,7 @@ using System.IO.Ports;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using Linkbus.ProtocolCore.Serial;
 
 namespace Linkbus.DesktopHost.Serial;
 
@@ -66,6 +67,7 @@ public sealed class SerialHost : IDisposable
     private double _sessionStartMono;
     private bool _sessionRxSeen;
     private long _connectedAtMs;
+    private long _connectionGeneration;
     private long _eventSeq;
     private long _rxSeq;
     private long _rxBytes;
@@ -75,6 +77,10 @@ public sealed class SerialHost : IDisposable
     private double _retryAtMono;
     private string? _retrySignature;
     private readonly Random _jitter = new();
+
+    public event Action<RxItem>? RxReceived;
+
+    public event Action<SerialConnectionToken>? ConnectionChanged;
 
     public SerialHost()
     {
@@ -195,12 +201,15 @@ public sealed class SerialHost : IDisposable
     private void CloseConnection()
     {
         SerialPort? connection;
+        SerialConnectionToken changedToken;
         lock (_lock)
         {
             connection = _connection;
             _connection = null;
             _activeConfig = null;
             _sessionRxSeen = false;
+            _connectionGeneration++;
+            changedToken = new SerialConnectionToken("", 0, _connectionGeneration);
         }
         if (connection is not null)
         {
@@ -214,6 +223,7 @@ public sealed class SerialHost : IDisposable
             }
             connection.Dispose();
         }
+        PublishConnectionChanged(changedToken);
     }
 
     private List<PortInfo> ChoosePorts(List<PortInfo> ports)
@@ -315,6 +325,7 @@ public sealed class SerialHost : IDisposable
             _activeConfig = _config;
             _identity = PortIdentity(info);
             _connectedAtMs = connectionStartedAt ?? NowMs();
+            _connectionGeneration++;
             _sessionStartMono = Mono();
             if (hadConnection)
             {
@@ -324,6 +335,7 @@ public sealed class SerialHost : IDisposable
         SetState("connected");
         AddEvent(hadConnection ? "reconnected" : "connected",
             silent ? "串口已连接，但未检测到总线报文" : "串口已连接", info.device);
+        PublishConnectionChanged(ConnectionToken());
     }
 
     private void OpenConnection(PortInfo info)
@@ -465,6 +477,7 @@ public sealed class SerialHost : IDisposable
                 ["busState"] = busState,
                 ["silentMs"] = connection is null ? 0 : Math.Max(0, sinceMs),
                 ["connectedAt"] = _connectedAtMs,
+                ["connectionGeneration"] = _connectionGeneration,
                 ["enabled"] = _enabled,
                 ["port"] = connection?.PortName ?? "",
                 ["requestedPort"] = _config.port,
@@ -481,10 +494,19 @@ public sealed class SerialHost : IDisposable
         }
     }
 
+    public SerialConnectionToken ConnectionToken()
+    {
+        lock (_lock)
+        {
+            return new SerialConnectionToken(_connection?.PortName ?? "", _connectedAtMs, _connectionGeneration);
+        }
+    }
+
     private void RecordRx(string port, byte[] buffer, int count)
     {
         var ts = NowMs();
         var hex = BitConverter.ToString(buffer, 0, count).Replace('-', ' ');
+        RxItem item;
         lock (_lock)
         {
             _rxSeq++;
@@ -492,11 +514,35 @@ public sealed class SerialHost : IDisposable
             _lastRxTs = ts;
             _lastRxMono = Mono();
             _sessionRxSeen = true;
-            _rx.Add(new RxItem(_rxSeq, ts, port, hex));
+            item = new RxItem(_rxSeq, ts, port, hex);
+            _rx.Add(item);
             if (_rx.Count > 500)
             {
                 _rx.RemoveRange(0, _rx.Count - 500);
             }
+        }
+        PublishRxReceived(item);
+    }
+
+    private void PublishRxReceived(RxItem item)
+    {
+        var handlers = RxReceived?.GetInvocationList();
+        if (handlers is null) return;
+        foreach (var handler in handlers)
+        {
+            try { ((Action<RxItem>)handler)(item); }
+            catch { /* Observers must not interrupt serial capture or reconnect handling. */ }
+        }
+    }
+
+    private void PublishConnectionChanged(SerialConnectionToken token)
+    {
+        var handlers = ConnectionChanged?.GetInvocationList();
+        if (handlers is null) return;
+        foreach (var handler in handlers)
+        {
+            try { ((Action<SerialConnectionToken>)handler)(token); }
+            catch { /* Observers must not interrupt connection state transitions. */ }
         }
     }
 

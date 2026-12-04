@@ -5,21 +5,32 @@ import { auditProtocolBaseline } from '../tools/audit-protocol-baseline.mjs';
 
 const hostRegistry = new URL('../../src/desktop/Protocols/parameter-execution-registry.json', import.meta.url);
 
-test('user protocol baseline records all seven designated PDFs and verifies library coverage', async () => {
+test('active protocol baseline keeps only the four runtime protocol documents', async () => {
   const manifestUrl = new URL('../../docs/protocols/user-protocol-baseline.json', import.meta.url);
   const manifest = JSON.parse(await readFile(manifestUrl, 'utf8'));
   const result = await auditProtocolBaseline(manifestUrl);
 
-  assert.equal(manifest.documents.length, 7);
+  assert.equal(manifest.documents.filter(document => document.runtimeEnabled !== false).length, 4);
   assert.deepEqual([...new Set(manifest.documents.map(document => document.family))].sort(), ['aio', 'om', 'tb', 'xa']);
   assert.equal(manifest.documents.every(document => /^[a-f0-9]{64}$/.test(document.sha256)), true);
   assert.equal(result.documents.every(document => document.status === 'unchanged'), true);
   assert.deepEqual(result.library, {
-    totalEntries: 284,
-    counts: { xa: 89, om: 24, tb: 81, aio: 90 },
-    coveredSourceIds: ['S1', 'S2', 'S3', 'S5', 'S6', 'S7', 'S8'],
+    totalEntries: 187,
+    counts: { xa: 33, om: 24, tb: 40, aio: 90 },
+    coveredSourceIds: ['S1', 'S2', 'S5', 'S8'],
     missingSourceIds: [],
   });
+});
+
+test('runtime protocol library excludes retired XiaoAn and TaiBit profiles', async () => {
+  await import(`../protocol-library-data.js?profile-scope=${Date.now()}`);
+  const entries = globalThis.LinkbusProtocolLibraryEntries;
+  const profiles = [...new Set(entries.map(entry => entry.profileId))].sort();
+
+  assert.deepEqual(profiles, ['IG-G', 'IG-H', 'IG-T', 'OM', 'TB-110', 'XA-L']);
+  assert.equal(entries.filter(entry => entry.protocol === 'xa').every(entry => entry.family === '小安控制器'), true);
+  assert.equal(entries.some(entry => ['XA-U', 'XA-D', 'TB-S', 'TB-09'].includes(entry.profileId)), false);
+  assert.equal(entries.some(entry => ['S3', 'S4', 'S6', 'S7'].some(source => entry.source.includes(source))), false);
 });
 
 test('host parameter registry contains only explicitly encodable definitions', async () => {
@@ -53,6 +64,7 @@ test('host parameter registry contains only explicitly encodable definitions', a
   assert.equal(rows.some(row => row.encoding.complete === false), true);
   assert.deepEqual([...new Set(rows.map(row => row.protocol))].sort(), ['aio', 'om', 'tb', 'xa']);
   assert.equal(rows.every(row => ['aio', 'om', 'tb', 'xa'].includes(row.protocol)), true);
+  assert.equal(rows.some(row => ['XA-U', 'XA-D', 'TB-S', 'TB-09'].includes(row.profileId)), false);
   assert.equal(rows.every(row => row.productionEnabled === false), true);
   assert.equal(rows.every(row => !row.encoding.complete || (
     row.candidateKind === 'atomic'

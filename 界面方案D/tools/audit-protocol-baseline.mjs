@@ -40,7 +40,8 @@ export async function auditProtocolBaseline(manifestUrl = defaultManifestUrl) {
   const entries = globalThis.LinkbusProtocolLibraryEntries || [];
   const counts = { xa: 0, om: 0, tb: 0, aio: 0 };
   for (const entry of entries) if (entry.protocol in counts) counts[entry.protocol]++;
-  const baselineSourceIds = [...new Set(manifest.documents.map(document => document.sourceId))].sort();
+  const activeDocuments = manifest.documents.filter(document => document.runtimeEnabled !== false);
+  const baselineSourceIds = [...new Set(activeDocuments.map(document => document.sourceId))].sort();
   const librarySources = new Set(entries.flatMap(entry => [...String(entry.source).matchAll(/S\d+/g)].map(match => match[0])));
   const coveredSourceIds = baselineSourceIds.filter(sourceId => librarySources.has(sourceId));
 

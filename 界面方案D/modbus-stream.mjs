@@ -3,7 +3,12 @@ import './frame-parser.js';
 const verify = globalThis.LinkbusFrameParser.verifyModbusFrame;
 
 export class ModbusRtuStream {
-  constructor(silenceMs = 40) { this.silenceMs = silenceMs; this.pending = []; this.lastAt = 0; }
+  constructor(silenceMs = 40, allowedAddresses = null) {
+    this.silenceMs = silenceMs;
+    this.allowedAddresses = Array.isArray(allowedAddresses) && allowedAddresses.length ? new Set(allowedAddresses) : null;
+    this.pending = [];
+    this.lastAt = 0;
+  }
   push(bytes, timestamp) {
     this.pending.push(...bytes);
     this.lastAt = timestamp;
@@ -28,6 +33,11 @@ export class ModbusRtuStream {
     while (cursor < bytes.length) {
       const remaining = bytes.slice(cursor);
       if (remaining.length < 2) break;
+      if (this.allowedAddresses && !this.allowedAddresses.has(remaining[0])) {
+        residual.push(bytes[cursor]);
+        cursor += 1;
+        continue;
+      }
       const functionCode = remaining[1];
       const candidates = [];
       if (functionCode & 0x80) candidates.push({ length: 5, kind: 'response' });

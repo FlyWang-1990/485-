@@ -40,6 +40,7 @@
       "family": "tb",
       "profiles": ["TB-S"],
       "version": "V1.1.1",
+      "runtimeEnabled": false,
       "path": "D:\\2026\\技术部\\共享通讯协议、接口定义\\中控\\泰比特共享中控485总线通信协议V1.1.1(1).pdf",
       "size": 286448,
       "modifiedAt": "2026-10-27T14:50:58+08:00",
@@ -50,6 +51,7 @@
       "family": "xa",
       "profiles": ["XA-U"],
       "version": "V2.24",
+      "runtimeEnabled": false,
       "path": "D:\\2026\\技术部\\共享通讯协议、接口定义\\中控\\小安科技通信协议(上行)V2.24(1).pdf",
       "size": 5639052,
       "modifiedAt": "2026-10-29T14:06:39+08:00",
@@ -60,6 +62,7 @@
       "family": "xa",
       "profiles": ["XA-D"],
       "version": "V2.24",
+      "runtimeEnabled": false,
       "path": "D:\\2026\\技术部\\共享通讯协议、接口定义\\中控\\小安科技通信协议(下行)V2.24(1).pdf",
       "size": 6701774,
       "modifiedAt": "2026-10-29T14:06:45+08:00",
@@ -76,11 +79,11 @@
       "sha256": "1720d218ecfd1721a151f8a07098ec3bf0730c080e084c0162f40e832f082ebc"
     }
   ],
-  "compatibilitySourcesOutsideBaseline": [
+  "archivedSourcesOutsideRuntimeLibrary": [
     {
       "sourceId": "S4",
       "profile": "TB-09",
-      "reason": "泰比特 V1.0.9 历史兼容来源，保留在协议库中，但用户本次没有将其列入指定基准集。"
+      "reason": "泰比特 V1.0.9 仅作为历史资料归档，不进入运行协议库。"
     }
   ]
 }

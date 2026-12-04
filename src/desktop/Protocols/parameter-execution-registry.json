@@ -3,6 +3,8 @@
     "id": "XL17",
     "protocol": "xa",
     "profileId": "XA-L",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0x12 speed",
     "parsedAddress": {
       "kind": "xiaan-field",
@@ -21,7 +23,22 @@
     },
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "not-declared"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S1 p.8",
+      "ledger": "H03"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": true,
       "kind": "scalar",
@@ -33,6 +50,8 @@
     "id": "XL18",
     "protocol": "xa",
     "profileId": "XA-L",
+    "kind": "parameter",
+    "category": "电池与保护",
     "address": "0x13 voltage",
     "parsedAddress": {
       "kind": "xiaan-field",
@@ -48,7 +67,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "not-declared"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S1 p.8",
+      "ledger": "H03"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -62,6 +96,8 @@
     "id": "XL19",
     "protocol": "xa",
     "profileId": "XA-L",
+    "kind": "parameter",
+    "category": "基础参数",
     "address": "0x14 current",
     "parsedAddress": {
       "kind": "xiaan-field",
@@ -77,7 +113,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "not-declared"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S1 p.8",
+      "ledger": "H03"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -91,6 +142,8 @@
     "id": "XL20",
     "protocol": "xa",
     "profileId": "XA-L",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0x15 sw",
     "parsedAddress": {
       "kind": "xiaan-field",
@@ -106,7 +159,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "not-declared"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S1 p.8–9",
+      "ledger": "H03"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": true,
       "kind": "enum",
@@ -127,6 +195,8 @@
     "id": "XL25",
     "protocol": "xa",
     "profileId": "XA-L",
+    "kind": "parameter",
+    "category": "基础参数",
     "address": "0x1D ratio",
     "parsedAddress": {
       "kind": "xiaan-field",
@@ -142,94 +212,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD16",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=45 param.speed",
-    "parsedAddress": {
-      "kind": "xiaan-json-field",
-      "command": 45,
-      "field": "param.speed"
+    "read": {
+      "kind": "not-declared"
     },
-    "candidateKind": "atomic",
-    "access": "W",
-    "dataType": "integer",
-    "endian": "JSON",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD17",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=46 param.voltage",
-    "parsedAddress": {
-      "kind": "xiaan-json-field",
-      "command": 46,
-      "field": "param.voltage"
+    "write": {
+      "kind": "declared-unverified"
     },
-    "candidateKind": "atomic",
-    "access": "W",
-    "dataType": "integer",
-    "endian": "JSON",
-    "scale": 0.001,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "XD18",
-    "protocol": "xa",
-    "profileId": "XA-D",
-    "address": "c=47 param.current",
-    "parsedAddress": {
-      "kind": "xiaan-json-field",
-      "command": 47,
-      "field": "param.current"
+    "verify": {
+      "kind": "readback-equals-target"
     },
-    "candidateKind": "atomic",
-    "access": "W",
-    "dataType": "integer",
-    "endian": "JSON",
-    "scale": 0.001,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
+    "validationEvidence": {
+      "source": "S1 p.11",
+      "ledger": "H03"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -243,6 +241,8 @@
     "id": "OM12",
     "protocol": "om",
     "profileId": "OM",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0x11模式；0x12巡航；0x13启动",
     "parsedAddress": null,
     "candidateKind": "blocked-composite",
@@ -254,7 +254,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "not-declared"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S2 p.3",
+      "ledger": "H06/H08"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -270,6 +285,8 @@
     "id": "OM13",
     "protocol": "om",
     "profileId": "OM",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0x15/0x16/0x17 byte[1]",
     "parsedAddress": null,
     "candidateKind": "blocked-composite",
@@ -281,7 +298,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "not-declared"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S2 p.3–4",
+      "ledger": "H06/H08"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -297,6 +329,8 @@
     "id": "OM15",
     "protocol": "om",
     "profileId": "OM",
+    "kind": "parameter",
+    "category": "灯光与辅助",
     "address": "0x18尾灯闪烁/0x70油门响应",
     "parsedAddress": null,
     "candidateKind": "blocked-composite",
@@ -308,7 +342,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "not-declared"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S2 p.4、6",
+      "ledger": "H08"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "enum",
@@ -329,35 +378,11 @@
     }
   },
   {
-    "id": "T0903",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "A100.lo",
-    "parsedAddress": null,
-    "candidateKind": "atomic",
-    "access": "RW",
-    "dataType": "u8",
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-executable",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
     "id": "T11003",
     "protocol": "tb",
     "profileId": "TB-110",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "A100.lo",
     "parsedAddress": null,
     "candidateKind": "atomic",
@@ -369,33 +394,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S5 p.4",
+      "ledger": "H13"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
-    "encoding": {
-      "complete": false,
-      "kind": "scalar",
-      "enum": null,
-      "blockers": [
-        "address-not-executable",
-        "range-or-enum-not-explicit"
-      ]
-    }
-  },
-  {
-    "id": "T09027",
-    "protocol": "tb",
-    "profileId": "TB-09",
-    "address": "A100.lo",
-    "parsedAddress": null,
-    "candidateKind": "atomic",
-    "access": "RW",
-    "dataType": "u8",
-    "endian": "BE",
-    "scale": 1,
-    "offset": 0,
-    "range": null,
-    "risk": "standard",
-    "validationStatus": "needs-hardware-verification",
-    "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -410,6 +424,8 @@
     "id": "T11037",
     "protocol": "tb",
     "profileId": "TB-110",
+    "kind": "parameter",
+    "category": "基础参数",
     "address": "B251",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -424,7 +440,22 @@
     "range": null,
     "risk": "high",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S5 p.14",
+      "ledger": "H16"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -438,6 +469,8 @@
     "id": "IG15",
     "protocol": "aio",
     "profileId": "IG-G",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0111",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -455,7 +488,22 @@
     },
     "risk": "high",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S8 p.9",
+      "ledger": "H18"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": true,
       "kind": "scalar",
@@ -467,6 +515,8 @@
     "id": "IG17",
     "protocol": "aio",
     "profileId": "IG-G",
+    "kind": "parameter",
+    "category": "基础参数",
     "address": "0114",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -481,7 +531,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S8 p.9",
+      "ledger": "H18"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -495,6 +560,8 @@
     "id": "IG18",
     "protocol": "aio",
     "profileId": "IG-G",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0118",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -512,7 +579,22 @@
     },
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S8 p.9",
+      "ledger": "H18"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": true,
       "kind": "scalar",
@@ -524,6 +606,8 @@
     "id": "IT15",
     "protocol": "aio",
     "profileId": "IG-T",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0111",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -541,7 +625,22 @@
     },
     "risk": "high",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S8 p.9",
+      "ledger": "H17/H18"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": true,
       "kind": "scalar",
@@ -553,6 +652,8 @@
     "id": "IT17",
     "protocol": "aio",
     "profileId": "IG-T",
+    "kind": "parameter",
+    "category": "基础参数",
     "address": "0114",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -567,7 +668,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S8 p.9",
+      "ledger": "H17/H18"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -581,6 +697,8 @@
     "id": "IT18",
     "protocol": "aio",
     "profileId": "IG-T",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0118",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -598,7 +716,22 @@
     },
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S8 p.9",
+      "ledger": "H17/H18"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": true,
       "kind": "scalar",
@@ -610,6 +743,8 @@
     "id": "IH15",
     "protocol": "aio",
     "profileId": "IG-H",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0111",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -627,7 +762,22 @@
     },
     "risk": "high",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S8 p.9",
+      "ledger": "H17/H18"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": true,
       "kind": "scalar",
@@ -639,6 +789,8 @@
     "id": "IH17",
     "protocol": "aio",
     "profileId": "IG-H",
+    "kind": "parameter",
+    "category": "基础参数",
     "address": "0114",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -653,7 +805,22 @@
     "range": null,
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S8 p.9",
+      "ledger": "H17/H18"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": false,
       "kind": "scalar",
@@ -667,6 +834,8 @@
     "id": "IH18",
     "protocol": "aio",
     "profileId": "IG-H",
+    "kind": "parameter",
+    "category": "行驶与动力",
     "address": "0118",
     "parsedAddress": {
       "kind": "modbus-register",
@@ -684,7 +853,22 @@
     },
     "risk": "standard",
     "validationStatus": "needs-hardware-verification",
+    "read": {
+      "kind": "declared-unverified"
+    },
+    "write": {
+      "kind": "declared-unverified"
+    },
+    "verify": {
+      "kind": "readback-equals-target"
+    },
+    "validationEvidence": {
+      "source": "S8 p.9",
+      "ledger": "H17/H18"
+    },
+    "hardwareVerified": false,
     "productionEnabled": false,
+    "executable": false,
     "encoding": {
       "complete": true,
       "kind": "scalar",

@@ -92,16 +92,21 @@ export const parseParameterAddress = entry => {
       return { kind: 'xiaan-field', command: Number.parseInt(local[1], 16), field: local[2] };
     }
 
-    const json = entry.address.match(/^c=(\d+) ([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)$/);
-    if (json) {
-      return { kind: 'xiaan-json-field', command: Number.parseInt(json[1], 10), field: json[2] };
-    }
   }
 
   return null;
 };
 
 const riskFor = entry => /动力|锁|供电/.test(`${entry.field} ${entry.access}`) ? 'high' : 'standard';
+
+const categoryFor = entry => {
+  const text = `${entry.field} ${entry.address}`;
+  if (/速度|轮径|限速|动力|电机|启动|扭矩/.test(text)) return '行驶与动力';
+  if (/电池|欠压|过压|电压|电流|充电|放电/.test(text)) return '电池与保护';
+  if (/载人|超载|超重|刹车|制动|防盗|锁/.test(text)) return '安全保护';
+  if (/灯|声音|喇叭|蜂鸣|辅助/.test(text)) return '灯光与辅助';
+  return '基础参数';
+};
 
 export const compileParameterEncoding = entry => {
   const parsedAddress = parseParameterAddress(entry);
@@ -151,6 +156,8 @@ export const compileParameterRegistry = entries => entries.map(entry => ({ entry
     id: entry.id,
     protocol: entry.protocol,
     profileId: entry.profileId,
+    kind: 'parameter',
+    category: categoryFor(entry),
     address: entry.address,
     parsedAddress: candidateKind === 'atomic' ? compiled.parsedAddress : null,
     candidateKind,
@@ -162,7 +169,22 @@ export const compileParameterRegistry = entries => entries.map(entry => ({ entry
     range: compiled.range,
     risk: riskFor(entry),
     validationStatus: entry.status,
+    read: {
+      kind: normalizeAccess(entry.access) === 'RW' ? 'declared-unverified' : 'not-declared',
+    },
+    write: {
+      kind: 'declared-unverified',
+    },
+    verify: {
+      kind: 'readback-equals-target',
+    },
+    validationEvidence: {
+      source: entry.source || '',
+      ledger: entry.ledger || '',
+    },
+    hardwareVerified: false,
     productionEnabled: false,
+    executable: false,
     encoding,
   };
 });

@@ -3,7 +3,7 @@
   const entries = globalThis.LinkbusProtocolLibraryEntries || [];
   const $ = id => document.getElementById(id);
   const families = ['xa', 'tb', 'om', 'aio'];
-  const names = { xa: '小安科技', tb: '泰比特', om: '欧米 IoT', aio: '一体机' };
+  const names = { xa: '小安控制器', tb: '泰比特', om: '欧米 IoT', aio: '一体机' };
   const read = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
   const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
   let selected = 1;
@@ -16,6 +16,15 @@
   let firmwareFileRequest = 0;
   const parameterDrafts = new Map();
   const parameterWriteStatus = new Map();
+  const parameterCapabilities = new Map();
+  const parameterCurrentValues = new Map();
+  const parameterPersistencePending = new Map();
+  let pendingParameterAction = null;
+  let parameterOperationNotice = null;
+  let parameterOperationBusy = false;
+  let parameterCapabilityContext = '';
+  let parameterCapabilityRequest = 0;
+  let parameterCapabilityLoading = false;
   const batchRecords = [];
   let batchWaitingForNext = false;
   let lastBatchDeviceKey = '';
@@ -35,11 +44,19 @@
     return families.includes(runtime.protocol) ? runtime.protocol : 'xa';
   }
 
-  function resetWorkspaceContext() {
+  function resetWorkspaceContext({ preserveParameterDrafts = false } = {}) {
     firmwareFileRequest++;
     selected = 0;
-    parameterDrafts.clear();
+    if (!preserveParameterDrafts) parameterDrafts.clear();
     parameterWriteStatus.clear();
+    parameterCapabilities.clear();
+    parameterCurrentValues.clear();
+    pendingParameterAction = null;
+    parameterOperationNotice = null;
+    parameterOperationBusy = false;
+    parameterCapabilityContext = '';
+    parameterCapabilityRequest++;
+    parameterCapabilityLoading = false;
     firmwareFile = null;
     firmwareIdentityBefore = null;
     firmwareIdentityAfter = null;
@@ -70,7 +87,12 @@
   function reconcileRuntime(runtime) {
     const family = sessionProtocol(runtime);
     const contextKey = `${family}|${runtime.profile || runtime.detectedProfile || ''}|${runtime.connectionGeneration ?? 0}`;
-    if (runtimeContextKey && runtimeContextKey !== contextKey) resetWorkspaceContext();
+    if (runtimeContextKey && runtimeContextKey !== contextKey) {
+      const [previousProtocol, , previousGeneration] = runtimeContextKey.split('|');
+      const preserveParameterDrafts = previousProtocol === family
+        && previousGeneration === String(runtime.connectionGeneration ?? 0);
+      resetWorkspaceContext({ preserveParameterDrafts });
+    }
     runtimeContextKey = contextKey;
     syncProtocolSelectors(family);
     scheduleVisibleWorkspace(runtime);
@@ -388,12 +410,19 @@
 
   function parameterClassification(row) {
     if (!isWriteDefinition(row)) return { key: 'not-needed', label: '无需修改', reasons: ['协议定义为只读或状态字段'] };
-    const reasons = executionBlockers(row);
-    if (reasons.length) return { key: 'blocked', label: '暂不可修改', reasons };
-    return { key: 'editable', label: '可修改', reasons: ['协议和验证台账已放行'] };
+    const capability = parameterCapabilities.get(row.id);
+    if (capability?.executable === true && capability?.writeAvailable !== false) {
+      return { key: 'editable', label: '可修改', reasons: capability.blockers?.length ? capability.blockers : ['宿主支持写入、应答校验和回读验证'] };
+    }
+    return { key: 'blocked', label: '暂不可修改', reasons: capability?.blockers?.length ? capability.blockers : ['当前宿主未提供该参数的实机事务能力'] };
   }
 
   function currentParameterValue(row) {
+    const hostValue = parameterCurrentValues.get(row.id);
+    if (hostValue?.readError) return `读取失败 · ${hostValue.readError}`;
+    if (hostValue) return `${hostValue.value} ${hostValue.unit || ''}`.trim();
+    const capability = parameterCapabilities.get(row.id);
+    if (capability && capability.readAvailable !== true) return capability.currentValueText || '协议不支持读取';
     const runtime = runtimeSession();
     const parsed = runtime.deviceState?.rows || [];
     if (!parsed.length) return '未读取';
@@ -412,10 +441,183 @@
     return addressMatch?.value || '未读取';
   }
 
-  function renderParameterEditor() {
+  function parameterConnection(runtime = runtimeSession()) {
+    const serial = runtime.serial && typeof runtime.serial === 'object' ? runtime.serial : {};
+    return {
+      port: serial.port || runtime.port || '',
+      connectedAt: Number(serial.connectedAt ?? runtime.connectedAt) || 0,
+      connectionGeneration: Number(runtime.connectionGeneration) || 0,
+    };
+  }
+
+  function parameterSlave(runtime = runtimeSession()) {
+    const text = String($('modbusSlave')?.value || runtime.role || runtime.deviceAddress || (sessionProtocol(runtime) === 'aio' ? '01' : sessionProtocol(runtime) === 'tb' ? '04' : '10')).replace(/^0x/i, '');
+    const parsed = Number.parseInt(text, 16);
+    return Number.isInteger(parsed) && parsed >= 1 && parsed <= 247 ? parsed : (sessionProtocol(runtime) === 'aio' ? 1 : sessionProtocol(runtime) === 'tb' ? 4 : 16);
+  }
+
+  function parameterPersistenceKey(id, runtime = runtimeSession()) {
+    const connection = parameterConnection(runtime);
+    const profile = $('debugProfile').value || runtime.detectedProfile || runtime.profile || '';
+    return `${sessionProtocol(runtime)}|${profile}|${id}|${connection.port.toUpperCase()}`;
+  }
+
+  function ensureParameterCapabilities() {
+    const runtime = runtimeSession();
+    const family = sessionProtocol(runtime);
+    const profile = $('debugProfile').value || runtime.detectedProfile || runtime.profile || '';
+    const connection = parameterConnection(runtime);
+    const context = `${family}|${profile}|${connection.port}|${connection.connectedAt}|${connection.connectionGeneration}|${runtime.connected === true}`;
+    if (context === parameterCapabilityContext) return;
+    parameterCapabilityContext = context;
+    parameterCapabilities.clear();
+    parameterCurrentValues.clear();
+    parameterWriteStatus.delete('__capability__');
+    const request = ++parameterCapabilityRequest;
+    if (runtime.hostAvailable !== true || runtime.connected !== true || !profile || !connection.port || !connection.connectedAt) {
+      parameterCapabilityLoading = false;
+      return;
+    }
+
+    parameterCapabilityLoading = true;
+    fetch(`/api/parameters/capabilities?protocol=${encodeURIComponent(family)}&profile=${encodeURIComponent(profile)}`)
+      .then(response => response.ok ? response.json() : Promise.reject(new Error(`能力查询失败 HTTP ${response.status}`)))
+      .then(async payload => {
+        if (request !== parameterCapabilityRequest || context !== parameterCapabilityContext) return;
+        for (const capability of payload.capabilities || []) parameterCapabilities.set(capability.id, capability);
+        parameterCapabilityLoading = false;
+        renderParameterEditor();
+        const readable = (payload.capabilities || []).filter(capability => capability.readAvailable === true);
+        await Promise.allSettled(readable.map(async capability => {
+          try {
+            const response = await fetch('/api/parameters/read', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                protocol: family,
+                profile,
+                definitionId: capability.id,
+                slave: parameterSlave(runtime),
+                ...connection,
+              }),
+            });
+            if (!response.ok) {
+              const detail = await response.json().catch(() => ({}));
+              throw new Error(detail.reason || detail.error || `HTTP ${response.status}`);
+            }
+            const value = await response.json();
+            if (request === parameterCapabilityRequest && context === parameterCapabilityContext) parameterCurrentValues.set(capability.id, value);
+          } catch (error) {
+            if (request === parameterCapabilityRequest && context === parameterCapabilityContext) {
+              parameterCurrentValues.set(capability.id, { readError: error.message || '设备未返回当前值' });
+            }
+          }
+        }));
+      })
+      .catch(error => {
+        if (request !== parameterCapabilityRequest || context !== parameterCapabilityContext) return;
+        parameterWriteStatus.set('__capability__', { state: 'error', text: error.message });
+      })
+      .finally(() => {
+        if (request !== parameterCapabilityRequest || context !== parameterCapabilityContext) return;
+        parameterCapabilityLoading = false;
+        renderParameterEditor();
+      });
+  }
+
+  function parameterRowsForCurrentContext() {
     const family = sessionProtocol();
     const profile = $('debugProfile').value;
-    const rows = entries.filter(row => row.protocol === family && (!profile || row.profileId === profile) && !/升级|固件|BOOT|擦除|分包/i.test(`${row.access} ${row.test} ${row.field}`));
+    if (parameterCapabilities.size) {
+      return [...parameterCapabilities.values()].map(capability => ({
+        id: capability.id,
+        protocol: capability.protocol || family,
+        profileId: capability.profileId || profile,
+        field: capability.field || capability.id,
+        category: capability.category || '其他配置',
+        address: capability.address || '—',
+        access: capability.access || (capability.readAvailable ? 'RW' : 'W'),
+        unit: capability.unit || '',
+        scale: capability.step ? `步进 ${capability.step}` : '',
+        source: capability.source || '桌面宿主可信参数目录',
+        test: capability.verificationMode === 'device-acknowledgement' ? '设备应答确认' : '写入后回读验证',
+        capability,
+      }));
+    }
+    return entries.filter(row => row.protocol === family && (!profile || row.profileId === profile) && !/升级|固件|BOOT|擦除|分包/i.test(`${row.access} ${row.test} ${row.field}`));
+  }
+
+  function parameterWriteVerified(result) {
+    return result?.verified === true && ['written-and-stable', 'acknowledged-by-device'].includes(result.stability);
+  }
+
+  function parameterHasValue(value) {
+    return value !== undefined && value !== null && String(value) !== '';
+  }
+
+  function parameterDraftIsValid(id, value) {
+    if (!parameterHasValue(value)) return false;
+    const normalizedValue = String(value).trim();
+    if (!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalizedValue)) return false;
+    const numericValue = Number(normalizedValue);
+    if (!Number.isFinite(numericValue)) return false;
+    const capability = parameterCapabilities.get(id);
+    if (!capability) return true;
+    const minimum = Number(capability.minimum);
+    const maximum = Number(capability.maximum);
+    const step = Number(capability.step);
+    if (Number.isFinite(minimum) && numericValue < minimum) return false;
+    if (Number.isFinite(maximum) && numericValue > maximum) return false;
+    if (Number.isFinite(step) && step > 0) {
+      const base = Number.isFinite(minimum) ? minimum : 0;
+      const steps = (numericValue - base) / step;
+      if (Math.abs(steps - Math.round(steps)) > 1e-7) return false;
+    }
+    return true;
+  }
+
+  function parameterResultDetails(item = {}, targetValue = '') {
+    const restored = item.restored === true ? '已恢复原值' : item.restored === false ? '未触发' : '未返回';
+    return `<dl class="parameter-result-details"><div><dt>目标值</dt><dd>${escapeHtml(targetValue)}</dd></div><div><dt>写入前寄存器</dt><dd>${escapeHtml(item.originalRegisterValue ?? '未返回')}</dd></div><div><dt>写入后寄存器</dt><dd>${escapeHtml(item.appliedRegisterValue ?? '未返回')}</dd></div><div><dt>设备实际值</dt><dd>${escapeHtml(item.value ?? item.actualValue ?? '未返回')}</dd></div><div><dt>回读次数</dt><dd>${escapeHtml(item.observationReadbacks ?? 0)}</dd></div><div><dt>失败恢复</dt><dd>${escapeHtml(restored)}</dd></div></dl>`;
+  }
+
+  function renderParameterExecutionGate(gateReasons, gate) {
+    const root = $('parameterExecutionGate');
+    root.className = 'execution-gate';
+    if (pendingParameterAction) {
+      const { changes, title } = pendingParameterAction;
+      root.classList.add('gate-confirm');
+      root.innerHTML = `<div class="parameter-gate-heading"><b>确认写入</b><span>${escapeHtml(title)}</span></div><div class="parameter-confirm-list">${changes.map(change => `<span><b>${escapeHtml(change.definition.field)}</b><code>${escapeHtml(change.value)}</code></span>`).join('')}</div><div class="parameter-gate-actions"><button class="primary" data-confirm-parameter-action>确认写入</button><button class="secondary" data-cancel-parameter-action>取消</button></div>`;
+      root.querySelector('[data-confirm-parameter-action]').addEventListener('click', confirmPendingParameterAction);
+      root.querySelector('[data-cancel-parameter-action]').addEventListener('click', () => {
+        pendingParameterAction = null;
+        parameterOperationNotice = null;
+        renderParameterEditor();
+      });
+      return;
+    }
+    if (parameterOperationNotice) {
+      const notice = parameterOperationNotice;
+      root.classList.add(`gate-${notice.state}`);
+      root.innerHTML = `<div class="parameter-gate-heading"><b>${escapeHtml(notice.title)}</b><span>${escapeHtml(notice.message || '')}</span></div>${notice.details || ''}`;
+      return;
+    }
+    root.innerHTML = `<b>${gateReasons.length ? '执行门禁未通过' : '实机验证条件已满足'}</b><span>${gateReasons.join('；') || `已连接 ${gate.device?.model || 'TB-110 设备'}，写入将执行应答校验、回读验证和失败恢复。`}</span>`;
+    root.classList.toggle('gate-ready', gateReasons.length === 0);
+  }
+
+  function renderParameterEditor() {
+    const activeEditor = document.activeElement?.matches?.('[data-parameter-id]')
+      ? {
+          id: document.activeElement.dataset.parameterId,
+          start: document.activeElement.selectionStart,
+          end: document.activeElement.selectionEnd,
+        }
+      : null;
+    ensureParameterCapabilities();
+    const family = sessionProtocol();
+    const profile = $('debugProfile').value;
+    const rows = parameterRowsForCurrentContext();
     const classified = rows.map(row => ({ row, classification: parameterClassification(row) }));
     const counts = key => classified.filter(item => item.classification.key === key).length;
     const gate = serialGate();
@@ -423,32 +625,119 @@
     if (!gate.available) gateReasons.push('当前未运行桌面串口宿主');
     if (!gate.connected) gateReasons.push('真实设备尚未连接');
     if (!gate.identityMatched) gateReasons.push('设备身份与当前协议/Profile 尚未匹配');
-    if (!counts('editable')) gateReasons.push('当前没有完成实机验证和生产放行的参数');
-    if (typeof gate.bridge?.writeParameters !== 'function') gateReasons.push('当前桌面宿主未提供已验证的参数写入器');
+    if (parameterCapabilityLoading) gateReasons.push('正在读取宿主参数能力和设备当前值');
+    if (!parameterCapabilityLoading && !counts('editable')) gateReasons.push('当前协议/Profile 没有可执行的受控参数事务');
+    const capabilityError = parameterWriteStatus.get('__capability__');
+    if (capabilityError) gateReasons.push(capabilityError.text);
     $('parameterEditorSummary').innerHTML = `<div><strong>${counts('editable')}</strong><span>可修改</span></div><div><strong>${counts('blocked')}</strong><span>暂不可修改</span></div><div><strong>${counts('not-needed')}</strong><span>无需修改</span></div>`;
-    $('parameterExecutionGate').innerHTML = `<b>${gateReasons.length ? '执行门禁未通过' : '执行条件已满足'}</b><span>${gateReasons.join('；') || `已连接 ${gate.device?.model || '设备'}，写入后必须回读验证。`}</span>`;
-    $('parameterExecutionGate').classList.toggle('gate-ready', gateReasons.length === 0);
-    $('parameterEditorRows').innerHTML = classified.map(({ row, classification }) => {
+    const writeAvailable = !parameterCapabilityLoading && counts('editable') > 0 && gateReasons.length === 0;
+    $('debugWriteButton').disabled = !writeAvailable;
+    $('debugWriteButton').textContent = writeAvailable ? '参数写入可用' : parameterCapabilityLoading ? '正在读取参数能力' : '写入已禁用';
+    $('debugWriteButton').title = writeAvailable ? '已连接真实设备，受控参数可写入并回读验证' : gateReasons.join('；') || '当前没有可执行的受控参数事务';
+    renderParameterExecutionGate(gateReasons, gate);
+    const categoryOrder = ['车辆运行', '车辆控制', '防载人与载重', '电气保护', '功能开关', '启动与缓降', '灯光配置', '其他配置'];
+    const statusPatterns = {
+      '车辆运行': /工作模式|启动|速度|锁|骑行|动力/,
+      '车辆控制': /车辆|骑行|锁|速度/,
+      '防载人与载重': /载人|载重|超载|超重|防飞车|鞍座|重量/,
+      '电气保护': /电压|电流|欠压|限流|保护/,
+      '功能开关': /巡航|鉴权|电池识别|TCS|EABS|单踏板/,
+      '启动与缓降': /启动阈值|缓降/,
+      '灯光配置': /灯|闪烁/,
+    };
+    const categoryStatus = category => {
+      const pattern = statusPatterns[category];
+      if (!pattern) return '';
+      const matches = (runtimeSession().deviceState?.rows || []).filter(item => pattern.test(`${item.field || ''} ${item.note || ''} ${item.register || ''}`)).slice(-4);
+      return matches.map(item => `${item.field || item.note || item.register}：${item.status || item.value}`).join(' · ');
+    };
+    const renderParameterRow = ({ row, classification }) => {
       const enabled = classification.key === 'editable' && gateReasons.length === 0;
-      const draft = parameterDrafts.get(row.id) || '';
+      const draft = parameterDrafts.get(row.id) ?? '';
       const writeState = parameterWriteStatus.get(row.id) || { state: 'idle', text: enabled ? '等待修改值' : '不可执行' };
-      return `<tr class="parameter-editor-row ${classification.key}"><td><b>${row.field}</b><code>${row.address}</code></td><td><span class="classification ${classification.key}">${classification.label}</span></td><td>${currentParameterValue(row)}</td><td><input data-parameter-id="${row.id}" value="${draft}" ${enabled ? '' : 'disabled'} aria-label="${row.field}目标值"></td><td>${row.unit}<small>${row.scale}</small></td><td><button class="secondary parameter-write-button" data-write-parameter="${row.id}" ${enabled && draft ? '' : 'disabled'}>写入</button><small class="write-status ${writeState.state}" data-write-status="${row.id}">${writeState.text}</small></td><td>${row.source}<small>${classification.reasons.join('；')}</small></td></tr>`;
-    }).join('');
-    $('parameterEditorRows').querySelectorAll('input[data-parameter-id]').forEach(input => input.addEventListener('input', () => {
-      parameterDrafts.set(input.dataset.parameterId, input.value.trim());
-      parameterWriteStatus.set(input.dataset.parameterId, { state: 'idle', text: input.value.trim() ? '待写入' : '等待修改值' });
-      const drafts = [...parameterDrafts].filter(([, value]) => value).map(([definitionId, value]) => ({ definitionId, value }));
-      globalThis.LinkbusRuntime?.publish?.({ parameterDraft: drafts.at(-1) || null, parameterDrafts: drafts });
-      renderParameterEditor();
-    }));
-    $('parameterEditorRows').querySelectorAll('[data-write-parameter]').forEach(button => button.addEventListener('click', () => writeSingleParameter(button.dataset.writeParameter)));
+      const capability = parameterCapabilities.get(row.id);
+      const limits = capability && Number.isFinite(Number(capability.minimum)) && Number.isFinite(Number(capability.maximum)) ? ` min="${capability.minimum}" max="${capability.maximum}" step="${capability.step || 1}"` : '';
+      const choices = Array.isArray(capability?.choices) ? capability.choices : [];
+      const editor = choices.length
+        ? `<select data-parameter-id="${row.id}" ${enabled ? '' : 'disabled'} aria-label="${row.field}目标值"><option value="">请选择</option>${choices.map(choice => `<option value="${choice.value}" ${String(draft) === String(choice.value) ? 'selected' : ''}>${escapeHtml(choice.label)}</option>`).join('')}</select>`
+        : `<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-parameter-id="${row.id}" value="${escapeHtml(draft)}"${limits} ${enabled ? '' : 'disabled'} aria-label="${row.field}目标值">`;
+      const persistencePending = capability?.readAvailable === true && parameterPersistencePending.has(parameterPersistenceKey(row.id));
+      const persistenceButton = persistencePending
+        ? `<button class="secondary parameter-persistence-button" data-verify-persistence="${row.id}" ${enabled ? '' : 'disabled'}>断电重连后验证</button>`
+        : '';
+      const verificationText = capability?.verificationMode === 'device-acknowledgement' ? '设备应答确认' : '完整寄存器回读、失败恢复';
+      return `<tr class="parameter-editor-row ${classification.key}" data-parameter-row="${row.id}"><td><b>${row.field}</b><code>${row.address}</code></td><td><span class="classification ${classification.key}">${classification.label}</span></td><td data-current-parameter="${row.id}">${currentParameterValue(row)}</td><td>${editor}</td><td>${row.unit || ''}<small>${capability ? `${capability.minimum}–${capability.maximum} · 步进 ${capability.step || 1}` : row.scale}</small></td><td><button class="secondary parameter-write-button" data-write-parameter="${row.id}" ${enabled && parameterDraftIsValid(row.id, draft) ? '' : 'disabled'}>写入</button>${persistenceButton}<small class="write-status ${writeState.state}" data-write-status="${row.id}">${writeState.text}</small></td><td>${row.source}<small>${verificationText}；${classification.reasons.join('；')}</small></td></tr>`;
+    };
+    const grouped = new Map();
+    for (const item of classified) {
+      const category = item.row.category || item.row.capability?.category || '其他配置';
+      if (!grouped.has(category)) grouped.set(category, []);
+      grouped.get(category).push(item);
+    }
+    const expectedIds = classified.map(item => item.row.id).join('|');
+    const existingIds = [...$('parameterEditorRows').querySelectorAll('[data-parameter-row]')].map(row => row.dataset.parameterRow).join('|');
+    const preserveActiveEditor = !!activeEditor && expectedIds === existingIds;
+    if (!preserveActiveEditor) {
+      $('parameterEditorRows').innerHTML = [...grouped.entries()]
+        .sort(([left], [right]) => (categoryOrder.indexOf(left) < 0 ? 99 : categoryOrder.indexOf(left)) - (categoryOrder.indexOf(right) < 0 ? 99 : categoryOrder.indexOf(right)))
+        .map(([category, items]) => `<tr class="parameter-category-row" data-parameter-category="${escapeHtml(category)}"><th colspan="7"><b>${escapeHtml(category)}</b><span>${escapeHtml(categoryStatus(category) || '等待关联状态数据')}</span></th></tr>${items.map(renderParameterRow).join('')}`)
+        .join('');
+      $('parameterEditorRows').querySelectorAll('[data-parameter-id]').forEach(input => input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
+        const draftValue = input.value.trim();
+        parameterDrafts.set(input.dataset.parameterId, draftValue);
+        parameterWriteStatus.set(input.dataset.parameterId, { state: 'idle', text: parameterHasValue(draftValue) ? '待写入' : '等待修改值' });
+        const drafts = [...parameterDrafts].filter(([, value]) => parameterHasValue(value)).map(([definitionId, value]) => ({ definitionId, value }));
+        globalThis.LinkbusRuntime?.publish?.({ parameterDraft: drafts.at(-1) || null, parameterDrafts: drafts });
+        const tableRow = input.closest('tr');
+        const button = tableRow?.querySelector('[data-write-parameter]');
+        const status = tableRow?.querySelector('[data-write-status]');
+        if (button) button.disabled = !parameterDraftIsValid(input.dataset.parameterId, draftValue);
+        if (status) {
+          status.className = 'write-status idle';
+          status.textContent = parameterHasValue(draftValue) ? '待写入' : '等待修改值';
+        }
+        updateParameterApplyState();
+      }));
+      $('parameterEditorRows').querySelectorAll('[data-write-parameter]').forEach(button => button.addEventListener('click', () => writeSingleParameter(button.dataset.writeParameter)));
+      $('parameterEditorRows').querySelectorAll('[data-verify-persistence]').forEach(button => button.addEventListener('click', () => verifyParameterPersistence(button.dataset.verifyPersistence)));
+    } else {
+      for (const { row, classification } of classified) {
+        const enabled = classification.key === 'editable' && gateReasons.length === 0 && !parameterOperationBusy;
+        const editor = $('parameterEditorRows').querySelector(`[data-parameter-id="${CSS.escape(row.id)}"]`);
+        const current = $('parameterEditorRows').querySelector(`[data-current-parameter="${CSS.escape(row.id)}"]`);
+        const button = $('parameterEditorRows').querySelector(`[data-write-parameter="${CSS.escape(row.id)}"]`);
+        const status = $('parameterEditorRows').querySelector(`[data-write-status="${CSS.escape(row.id)}"]`);
+        const writeState = parameterWriteStatus.get(row.id) || { state: 'idle', text: enabled ? '等待修改值' : '不可执行' };
+        if (editor) editor.disabled = !enabled;
+        if (current) current.innerHTML = currentParameterValue(row);
+        if (button) button.disabled = !enabled || !parameterDraftIsValid(row.id, parameterDrafts.get(row.id));
+        if (status) {
+          status.className = `write-status ${writeState.state}`;
+          status.textContent = writeState.text;
+        }
+      }
+      for (const [category] of grouped) {
+        const categoryRow = [...$('parameterEditorRows').querySelectorAll('[data-parameter-category]')].find(item => item.dataset.parameterCategory === category);
+        if (categoryRow) categoryRow.querySelector('span').textContent = categoryStatus(category) || '等待关联状态数据';
+      }
+    }
+    if (activeEditor && !preserveActiveEditor) {
+      const editor = $('parameterEditorRows').querySelector(`[data-parameter-id="${CSS.escape(activeEditor.id)}"]`);
+      if (editor) {
+        editor.focus({ preventScroll: true });
+        if (editor.setSelectionRange && activeEditor.start !== null && activeEditor.end !== null) {
+          editor.setSelectionRange(activeEditor.start, activeEditor.end);
+        }
+      }
+    }
     updateParameterApplyState();
   }
 
   function updateParameterApplyState() {
     const gate = serialGate();
-    const hasDraft = [...parameterDrafts.values()].some(Boolean);
-    $('parameterApplyButton').disabled = !(gate.available && gate.connected && gate.identityMatched && typeof gate.bridge?.writeParameters === 'function' && hasDraft);
+    const currentIds = new Set(parameterRowsForCurrentContext().map(row => row.id));
+    const hasDraft = [...parameterDrafts].some(([id, value]) => currentIds.has(id) && parameterDraftIsValid(id, value));
+    $('parameterApplyButton').disabled = parameterOperationBusy || !gate.available || !gate.connected || !gate.identityMatched || !hasDraft;
   }
 
   function upgradeDefinitions() {
@@ -605,25 +894,144 @@
   }
 
   async function executeParameterChanges(changes) {
-    const gate = serialGate();
-    if (!gate.available || !gate.connected || !gate.identityMatched || typeof gate.bridge?.writeParameters !== 'function' || !changes.length) throw new Error('真实通信、设备身份或已验证写入器未就绪');
-    return gate.bridge.writeParameters({ protocol: $('protocol').value, profile: $('debugProfile').value, changes, verifyReadback: true });
+    const runtime = runtimeSession();
+    const connection = parameterConnection(runtime);
+    const protocol = sessionProtocol(runtime);
+    const profile = $('debugProfile').value || runtime.detectedProfile || runtime.profile || '';
+    const results = [];
+    for (const change of changes) {
+      const numericValue = Number(change.value);
+      if (!Number.isFinite(numericValue)) throw new Error(`${change.definition.field}目标值不是有效数字`);
+      const response = await fetch('/api/parameters/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          protocol,
+          profile,
+          definitionId: change.definition.id,
+          value: numericValue,
+          slave: parameterSlave(runtime),
+          ...connection,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const error = new Error(result.error || result.reason || `参数写入失败 HTTP ${response.status}`);
+        error.details = result;
+        throw error;
+      }
+      if (result.verified && result.stability === 'written-and-stable') parameterCurrentValues.set(change.definition.id, result);
+      results.push(result);
+    }
+    return {
+      verified: results.length > 0 && results.every(result => result.verified === true),
+      message: results.map(result => result.message).filter(Boolean).join('；'),
+      results,
+    };
   }
 
   async function writeSingleParameter(id) {
-    const row = entries.find(item => item.id === id);
+    const row = parameterRowsForCurrentContext().find(item => item.id === id);
     const value = parameterDrafts.get(id);
-    if (!row || !value || parameterClassification(row).key !== 'editable') return;
-    if (!confirm(`确认写入“${row.field}”目标值 ${value}？写入后将读取设备实际值进行验证。`)) return;
-    parameterWriteStatus.set(id, { state: 'writing', text: '正在写入…' });
+    if (!row || value === undefined || value === '' || parameterClassification(row).key !== 'editable') return;
+    const capability = parameterCapabilities.get(id);
+    const verificationLabel = capability?.verificationMode === 'device-acknowledgement' ? '设备应答确认' : '回读验证与失败恢复';
+    pendingParameterAction = {
+      title: `“${row.field}”目标值 ${value}，写入后执行${verificationLabel}。`,
+      changes: [{ definition: row, value }],
+    };
+    parameterOperationNotice = null;
+    renderParameterEditor();
+  }
+
+  async function confirmPendingParameterAction() {
+    if (!pendingParameterAction || parameterOperationBusy) return;
+    const action = pendingParameterAction;
+    pendingParameterAction = null;
+    parameterOperationBusy = true;
+    parameterOperationNotice = { state: 'writing', title: '正在写入', message: `正在向设备写入 ${action.changes.length} 项参数并等待验证。` };
+    for (const change of action.changes) parameterWriteStatus.set(change.definition.id, { state: 'writing', text: '正在写入…' });
     renderParameterEditor();
     try {
-      const result = await executeParameterChanges([{ definition: row, value }]);
-      if (!result?.verified) throw new Error(result?.message || '回读值与目标值不一致');
-      parameterDrafts.delete(id);
-      parameterWriteStatus.set(id, { state: 'success', text: `写入成功 · ${result.message || '回读一致'}` });
+      const result = await executeParameterChanges(action.changes);
+      const failedIndex = result.results.findIndex(item => !parameterWriteVerified(item));
+      if (!result?.verified || failedIndex >= 0) {
+        const item = result.results[Math.max(0, failedIndex)] || {};
+        const error = new Error(item.message || result?.message || '设备未确认参数写入');
+        error.details = item;
+        error.change = action.changes[Math.max(0, failedIndex)];
+        throw error;
+      }
+      for (let index = 0; index < action.changes.length; index++) {
+        const change = action.changes[index];
+        const item = result.results[index];
+        parameterDrafts.delete(change.definition.id);
+        parameterWriteStatus.set(change.definition.id, {
+          state: 'success',
+          text: item?.stability === 'acknowledged-by-device' ? '设备已应答接受 · 协议不支持当前值回读' : `本次连接内稳定 · ${item?.observationReadbacks || 0} 次回读一致 · 待断电验证`,
+        });
+        if (item?.persistence === 'pending-power-cycle-verification') {
+          parameterPersistencePending.set(parameterPersistenceKey(change.definition.id), { targetValue: item.value });
+        }
+      }
+      const firstChange = action.changes[0];
+      const firstResult = result.results[0] || {};
+      parameterOperationNotice = {
+        state: 'success',
+        title: action.changes.length === 1 ? '写入成功' : `批量写入成功 · ${action.changes.length} 项`,
+        message: result.message || '设备已确认参数写入。',
+        details: parameterResultDetails(firstResult, firstChange.value),
+      };
     } catch (error) {
-      parameterWriteStatus.set(id, { state: 'error', text: `写入失败 · ${error.message}` });
+      const failedChange = error.change || action.changes.find(change => parameterWriteStatus.get(change.definition.id)?.state === 'writing') || action.changes[0];
+      for (const change of action.changes) {
+        if (parameterWriteStatus.get(change.definition.id)?.state === 'writing') parameterWriteStatus.set(change.definition.id, { state: 'error', text: `写入失败 · ${error.message}` });
+      }
+      parameterOperationNotice = {
+        state: 'error',
+        title: '写入失败',
+        message: error.message,
+        details: parameterResultDetails(error.details || {}, failedChange?.value ?? ''),
+      };
+    } finally {
+      parameterOperationBusy = false;
+    }
+    renderParameterEditor();
+  }
+
+  async function verifyParameterPersistence(id) {
+    const row = parameterRowsForCurrentContext().find(item => item.id === id);
+    const status = parameterWriteStatus.get(id) || { state: 'idle', text: '待断电验证' };
+    const pendingKey = parameterPersistenceKey(id);
+    if (!row || !parameterPersistencePending.has(pendingKey)) return;
+    const runtime = runtimeSession();
+    const connection = parameterConnection(runtime);
+    parameterWriteStatus.set(id, { ...status, state: 'writing', text: '正在读取断电重连后的设备值…' });
+    renderParameterEditor();
+    try {
+      const response = await fetch('/api/parameters/verify-persistence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          protocol: sessionProtocol(runtime),
+          profile: $('debugProfile').value || runtime.detectedProfile || runtime.profile || '',
+          definitionId: id,
+          slave: parameterSlave(runtime),
+          ...connection,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `参数持久化验证失败 HTTP ${response.status}`);
+      if (result.state === 'persisted-after-power-cycle') {
+        parameterCurrentValues.set(id, { value: result.actualValue, unit: result.unit || row.unit });
+        parameterPersistencePending.delete(pendingKey);
+        parameterWriteStatus.set(id, { state: 'success', text: '断电重连后保持 · 参数持久化验证通过' });
+      } else {
+        parameterPersistencePending.delete(pendingKey);
+        parameterWriteStatus.set(id, { state: 'error', text: `断电重连后未保持 · 实际值 ${result.actualValue}` });
+      }
+    } catch (error) {
+      parameterWriteStatus.set(id, { ...status, state: 'error', text: `持久化验证失败 · ${error.message}` });
     }
     renderParameterEditor();
   }
@@ -633,25 +1041,14 @@
     if (!gate.available || !gate.connected || !gate.identityMatched) return renderParameterEditor();
     const family = $('protocol').value;
     const profile = $('debugProfile').value;
-    const changes = entries.filter(row => row.protocol === family && (!profile || row.profileId === profile) && parameterClassification(row).key === 'editable' && parameterDrafts.get(row.id)).map(row => ({ definition: row, value: parameterDrafts.get(row.id) }));
+    const changes = parameterRowsForCurrentContext().filter(row => parameterClassification(row).key === 'editable' && parameterDrafts.get(row.id) !== undefined && parameterDrafts.get(row.id) !== '').map(row => ({ definition: row, value: parameterDrafts.get(row.id) }));
     if (!changes.length) return;
-    if (!confirm(`确认向 ${names[family]} · ${profile} 写入 ${changes.length} 项参数？写入后将执行回读验证。`)) return;
-    $('parameterApplyButton').disabled = true;
-    $('parameterExecutionGate').innerHTML = '<b>正在执行</b><span>写入参数并等待设备回读验证。</span>';
-    try {
-      for (const change of changes) parameterWriteStatus.set(change.definition.id, { state: 'writing', text: '正在写入…' });
-      const result = await executeParameterChanges(changes);
-      if (!result?.verified) throw new Error(result?.message || '设备未返回一致的回读值');
-      for (const change of changes) parameterWriteStatus.set(change.definition.id, { state: 'success', text: '写入成功 · 回读一致' });
-      parameterDrafts.clear();
-      renderParameterEditor();
-      $('parameterExecutionGate').innerHTML = `<b>写入并回读验证完成</b><span>${result.message || '设备返回值与目标值一致。'}</span>`;
-      $('parameterExecutionGate').classList.add('gate-ready');
-    } catch (error) {
-      $('parameterExecutionGate').innerHTML = `<b>写入失败</b><span>${error.message}</span>`;
-      $('parameterExecutionGate').classList.remove('gate-ready');
-    }
-    updateParameterApplyState();
+    pendingParameterAction = {
+      title: `向 ${names[family]} · ${profile || '当前识别型号'} 写入 ${changes.length} 项参数，系统将逐项验证。`,
+      changes,
+    };
+    parameterOperationNotice = null;
+    renderParameterEditor();
   }
 
   function speakResult(text) {
@@ -802,7 +1199,17 @@
     const parsedFrames = filtered.map(frame => {
       const rows = Array.isArray(frame.rows) ? frame.rows : [];
       const frameFault = frameHasCurrentFault(frame);
-      return `<article class="page-parse-group direction-${String(frame.dir || '').toLowerCase()} ${frameFault ? 'fault-frame-active' : ''}"><header><time>${escapeHtml(frame.time)}</time><b>${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code></header>${rows.length ? rows.map(row => `<div class="page-parse-row ${rowHasCurrentFault(row) ? 'fault-byte-active' : ''}"><code>${escapeHtml(row.register)}</code><span>${escapeHtml(row.type)}</span><b>${escapeHtml(row.value)}</b><small>${escapeHtml(row.note)}</small></div>`).join('') : `<p class="empty">${escapeHtml(frame.notice || '该报文暂无可显示的协议字段。')}</p>`}</article>`;
+      const direction = String(frame.dir || 'RX').toUpperCase();
+      if (/错误|无效|invalid/i.test(frame.checksum || '')) {
+        return `<div class="page-parse-error direction-${direction.toLowerCase()}"><time>[${escapeHtml(frame.time)}]</time><b>CRC校验失败</b><span>${escapeHtml(frame.notice || '字节段可能从报文中间开始，已停止字段解析')}</span><code>${escapeHtml(frame.hex)}</code></div>`;
+      }
+      const columnHead = '<div class="page-parse-column-head"><span>字节指令</span><span>数据类型</span><span>单位</span><span>字段/位段</span><span>解析值</span><span>功能/状态</span><span>描述</span></div>';
+      const body = rows.length ? rows.map(row => {
+        const parsedValue = row.value;
+        const rowKind = row.type === 'Bit' ? 'parse-bit-row' : row.type === '综合状态' ? 'parse-summary-row' : 'parse-register-row';
+        return `<div class="page-parse-row ${rowKind} tone-${escapeHtml(row.tone || 'normal')} ${rowHasCurrentFault(row) ? 'fault-byte-active' : ''}"><code>${escapeHtml(row.bytes || row.register || '—')}</code><span>${escapeHtml(row.type || '—')}</span><span>${escapeHtml(row.unit || '~')}</span><span>${escapeHtml(row.field || row.register || '—')}</span><b>${escapeHtml(parsedValue ?? '—')}</b><strong>${escapeHtml(row.status || '—')}</strong><small>${escapeHtml(row.description || row.note || '—')}</small></div>`;
+      }).join('') : `<p class="empty">${escapeHtml(frame.notice || '该报文暂无可显示的协议字段。')}</p>`;
+      return `<article class="page-parse-group direction-${direction.toLowerCase()} ${frameFault ? 'fault-frame-active' : ''}"><header><time>[${escapeHtml(frame.time)}]</time><b>${escapeHtml(direction)}</b><code>${escapeHtml(frame.hex)}</code></header>${columnHead}${body}</article>`;
     }).join('');
     const rawFrames = filtered.map((frame, index) => `<div class="page-frame-row ${frameHasCurrentFault(frame) ? 'fault-frame-active' : ''}" data-dock-frame="${index}"><time>${escapeHtml(frame.time)}</time><b class="${String(frame.dir || '').toLowerCase()}">${escapeHtml(frame.dir)}</b><code>${escapeHtml(frame.hex)}</code>${frame.source === 'import' ? '<span class="frame-source">导入</span>' : ''}</div>`).join('');
     root.innerHTML = `<header><div><span>PAGE FRAME STREAM</span><h2>报文解析与读取</h2></div><div class="page-frame-actions"><div class="direction-buttons" role="group" aria-label="报文方向">${directionButtons}</div><button data-dock-pause>${dock.paused ? '继续' : '暂停'}</button><button data-dock-export>导出</button><button data-dock-clear>清空</button></div></header><div class="page-frame-grid"><section class="page-parse-list" data-column="parsed"><div class="page-column-heading"><b>报文解析</b><span>按当前运行协议实时转换</span></div>${parsedFrames || '<p class="empty">当前协议暂无解析数据。</p>'}</section><section class="page-frame-list" data-column="raw"><div class="page-column-heading"><b>报文读取</b><span>设备原始收发数据</span></div>${rawFrames || '<p class="empty">当前协议暂无报文记录。</p>'}</section></div>`;

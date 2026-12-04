@@ -48,3 +48,16 @@ test('extracts real TB-110 read and variable-length write requests from mixed bu
     ['request', '04 10 A1 00 00 01 02 C0 19 B8 00', 'valid'],
   ]);
 });
+
+test('does not turn non-device 55 06 byte fragments into fake Modbus CRC failures', () => {
+  const stream = new ModbusRtuStream(40, [0x03, 0x04, 0x05]);
+  const frames = stream.push([
+    0x55, 0x06, 0x16, 0x00, 0x1C, 0xAA, 0x55, 0x06,
+    0x16, 0x00, 0x1C, 0x04, 0x03, 0xA1,
+  ], 6000);
+
+  assert.deepEqual(frames.map(frame => [frame.kind, frame.hex, frame.checksum]), [
+    ['residual', '55 06 16 00 1C AA 55 06 16 00 1C', 'unknown'],
+  ]);
+  assert.deepEqual(stream.pending, [0x04, 0x03, 0xA1]);
+});

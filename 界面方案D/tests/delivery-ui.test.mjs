@@ -37,7 +37,7 @@ test('build identity matches the desktop project version', async () => {
   const identity = html.match(/<[^>]+id="buildIdentity"[^>]*>([^<]+)<\/[^>]+>/)?.[1]?.trim();
   const version = project.match(/<Version>([^<]+)<\/Version>/)?.[1]?.trim();
 
-  assert.equal(version, '0.1.0-runtime.20261129');
+  assert.ok(version, 'desktop project version must be present');
   assert.equal(identity, `LINKBUS UI ${version}`);
 });
 
@@ -112,6 +112,7 @@ test('Release UI content includes every root runtime asset and no development ar
   const expected = (await readdir(sourceUiDirectory, { withFileTypes: true }))
     .filter(entry => entry.isFile() && /\.(?:html|css|js)$/i.test(entry.name))
     .map(entry => ({ file: entry.name, output: 'Always', publish: 'Always' }))
+    .concat([{ file: 'parameter-execution-registry.json', output: 'Always', publish: 'Always' }])
     .sort((left, right) => left.file.localeCompare(right.file));
 
   assert.deepEqual(delivered, expected);
@@ -143,6 +144,18 @@ test('product UI keeps all four protocol choices in every protocol selector', as
     assert.deepEqual([...select.matchAll(/value="(xa|tb|om|aio)"/g)].map(match => match[1]), ['xa', 'tb', 'om', 'aio']);
   }
   assert.doesNotMatch(html, /模拟只读请求|演示数据 · 当前未连接真实串口|诊断只读取当前模拟响应/);
+});
+
+test('XiaoAn interface labels identify the retained controller protocol', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  await import(`../protocol-data.js?xiaan-label=${Date.now()}`);
+
+  assert.equal(globalThis.LinkbusProtocolView.protocols.xa.name, '小安控制器');
+  for (const id of ['protocol', 'libraryProtocol', 'debugProtocol', 'serviceProtocol']) {
+    const select = html.match(new RegExp(`<select id="${id}">([\\s\\S]*?)<\\/select>`))?.[1] || '';
+    assert.match(select, /<option value="xa">小安控制器<\/option>/);
+    assert.doesNotMatch(select, /<option value="xa">小安科技<\/option>/);
+  }
 });
 
 test('device selector code uses protocol roles instead of profile-role cartesian products', async () => {
@@ -183,12 +196,30 @@ test('parameter execution gate uses the current desktop runtime instead of a mis
   assert.doesNotMatch(workspace, /未检测到真实通信桥 LinkbusSerialBridge/);
 });
 
-test('generated protocol library retains the documented TaiBit V1.0.9 compatibility profile', async () => {
+test('generated protocol library exposes only XiaoAn controller and TaiBit V1.1.10 profiles', async () => {
   await import('../protocol-library-data.js');
   const entries = globalThis.LinkbusProtocolLibraryEntries;
-  const legacy = entries.filter(entry => entry.profileId === 'TB-09');
+  const profiles = [...new Set(entries.map(entry => entry.profileId))].sort();
 
-  assert.equal(entries.length, 284);
-  assert.equal(legacy.length, 30);
-  assert.equal(legacy.some(entry => entry.id === 'T0901' && entry.source.includes('S4 p.3')), true);
+  assert.equal(entries.length, 187);
+  assert.deepEqual(profiles, ['IG-G', 'IG-H', 'IG-T', 'OM', 'TB-110', 'XA-L']);
+  assert.equal(entries.some(entry => ['XA-U', 'XA-D', 'TB-S', 'TB-09'].includes(entry.profileId)), false);
+});
+
+test('parameter UI renders host atomic capabilities and accepts command acknowledgement verification', async () => {
+  const workspace = await readFile(new URL('../workspace.js', import.meta.url), 'utf8');
+  assert.match(workspace, /parameterRowsForCurrentContext/);
+  assert.match(workspace, /acknowledged-by-device/);
+  assert.match(workspace, /协议不支持读取/);
+  assert.match(workspace, /verificationMode/);
+});
+
+test('parser default surface is bright with semantic TX RX warning and error colors', async () => {
+  const css = await readFile(new URL('../hardware.css', import.meta.url), 'utf8');
+  assert.match(css, /\.parser \.parse-rows\{[^}]*background:#f[0-9a-f]{5}/i);
+  assert.match(css, /direction-tx[^}]*color:#(?:1769c6|1267d6)/i);
+  assert.match(css, /direction-rx[^}]*color:#(?:07824d|087648)/i);
+  assert.match(css, /tone-warning[^}]*background:#fff/i);
+  assert.match(css, /tone-error[^}]*background:#fff/i);
+  assert.doesNotMatch(css, /\.parser \.parse-rows\{background:#020817/);
 });

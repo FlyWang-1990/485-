@@ -100,6 +100,9 @@
     const passengerKnown = Boolean(values.passenger);
     const passenger = values.passenger?.value === '开启';
     const threshold = values.overweightThreshold?.value || values.overloadThreshold?.value || '';
+    const protectionDetail = protocol === 'xa' && values.overweightThreshold && values.overloadThreshold
+      ? `超重阈值 ${values.overweightThreshold.value} · 超载阈值 ${values.overloadThreshold.value}`
+      : threshold ? '载人阈值 ' + threshold : '载人阈值待协议确认';
     const overweight = values.overweight?.value === '开启';
     const protectionCard = overweight ? {
       value: '超重', status: '超重触发', tone: 'warning',
@@ -126,7 +129,7 @@
       ordinary('实时速度', 'speed'),
       {
         label: '防载人', value: protectionCard.value,
-        detail: threshold ? '载人阈值 ' + threshold : '载人阈值待协议确认',
+        detail: protectionDetail,
         status: protectionCard.status,
         tone: protectionCard.tone,
       },

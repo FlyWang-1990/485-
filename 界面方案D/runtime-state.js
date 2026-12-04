@@ -200,7 +200,12 @@
         const profile = typeof event.profile === 'string' ? event.profile : event.detectedProfile;
         if (typeof profile !== 'string') return state;
         if (profile === state.profile && profile === state.detectedProfile) return state;
-        return { ...clearContext(state, false), profile, detectedProfile: profile };
+        const next = clearContext(state, false);
+        if (!state.profile) {
+          next.parameterDraft = state.parameterDraft;
+          next.parameterDrafts = state.parameterDrafts;
+        }
+        return { ...next, profile, detectedProfile: profile };
       }
       case 'frame-recorded': {
         const frame = normalizeFrame(state, event.frame, event);

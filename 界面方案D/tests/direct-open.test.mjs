@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { chromium } from 'file:///C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1123-915-0_26.1123.915.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/playwright/index.mjs';
+import { dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const playwrightUrl = pathToFileURL(resolve(dirname(dirname(process.execPath)), 'node_modules/playwright/index.mjs')).href;
+const { chromium } = await import(playwrightUrl);
 
 const appUrl = new URL('../index.html', import.meta.url).href;
 
@@ -108,24 +112,24 @@ test('index.html can render when opened directly from the file system', async ()
     await page.getByRole('button', { name: '协议库' }).click();
     assert.equal(await page.locator('#protocolLibrary').isVisible(), true);
     assert.equal(await page.locator('#libraryProtocol').inputValue(), 'xa');
-    assert.equal(await page.locator('#libraryRows tr').count(), 89);
+    assert.equal(await page.locator('#libraryRows tr').count(), 33);
     assert.equal((await page.locator('#libraryRows').innerText()).includes('V1.0.9'), false);
-    assert.equal(await page.locator('#libraryProfile option').count() >= 3, true);
+    assert.equal(await page.locator('#libraryProfile option').count(), 2);
     assert.equal(await page.locator('#libraryProtocol option').count(), 4);
 
     await page.locator('#libraryProtocol').selectOption('tb');
-    assert.equal(await page.locator('#libraryRows tr').count(), 81);
-    assert.equal((await page.locator('#libraryRows').innerText()).includes('V1.0.9'), true);
+    assert.equal(await page.locator('#libraryRows tr').count(), 40);
+    assert.equal((await page.locator('#libraryRows').innerText()).includes('V1.0.9'), false);
     assert.equal(await page.locator('#protocol').inputValue(), 'tb');
     await page.reload();
     assert.equal(await page.locator('#protocol').inputValue(), 'tb');
     await page.getByRole('button', { name: '协议库' }).click();
     assert.equal(await page.locator('#libraryProtocol').inputValue(), 'tb');
-    assert.equal(await page.locator('#libraryRows tr').count(), 81);
+    assert.equal(await page.locator('#libraryRows tr').count(), 40);
 
     await page.locator('#librarySearch').fill('A101');
-    assert.equal(await page.locator('#libraryRows tr').count(), 2);
-    assert.match(await page.locator('#libraryRows').innerText(), /TB-09[\s\S]*A101[\s\S]*TB-110|TB-110[\s\S]*A101[\s\S]*TB-09/);
+    assert.equal(await page.locator('#libraryRows tr').count(), 1);
+    assert.match(await page.locator('#libraryRows').innerText(), /TB-110[\s\S]*A101/);
 
     await page.locator('#librarySearch').fill('');
     await page.locator('#libraryProtocol').selectOption('aio');
@@ -381,12 +385,12 @@ test('runtime-originated protocol transitions refresh library rows for the new f
     await page.goto(appUrl);
     await page.locator('#protocol').selectOption('xa');
     await page.locator('[data-view="library"]').click();
-    assert.equal(await page.locator('#libraryRows tr').count(), 89);
+    assert.equal(await page.locator('#libraryRows tr').count(), 33);
     await page.evaluate(() => globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'tb' }));
     await page.waitForFunction(() => document.querySelector('#libraryProtocol').value === 'tb');
-    assert.equal(await page.locator('#libraryRows tr').count(), 81);
-    assert.equal(await page.locator('#libraryCount').innerText(), '81');
-    assert.match(await page.locator('#libraryRows').innerText(), /V1\.0\.9/);
+    assert.equal(await page.locator('#libraryRows tr').count(), 40);
+    assert.equal(await page.locator('#libraryCount').innerText(), '40');
+    assert.doesNotMatch(await page.locator('#libraryRows').innerText(), /V1\.0\.9/);
   } finally { await browser.close(); }
 });
 
@@ -528,13 +532,30 @@ test('runtime transitions reject late serial frames and clear identity after dis
   } finally { await browser.close(); }
 });
 
-test('hardware polling rotates generation on connected identity changes and rejects old or wrong-port RX', async () => {
+test('automatic profile detection on the same connection keeps a parameter draft', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(appUrl);
+    await page.locator('[data-view=\"debug\"]').click();
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'tb' });
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM7', connectedAt: 100 });
+      globalThis.LinkbusRuntime.publish({ parameterDraft: { definitionId: 'TB-PARAM', value: '17' }, parameterDrafts: [{ definitionId: 'TB-PARAM', value: '17' }] });
+      globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'TB-110' });
+    });
+    const draft = await page.evaluate(() => globalThis.LinkbusRuntime.getState().parameterDrafts);
+    assert.deepEqual(draft, [{ definitionId: 'TB-PARAM', value: '17' }]);
+  } finally { await browser.close(); }
+});
+
+test('hardware polling adopts host connection generation and rejects old or wrong-port RX', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
     const page = await browser.newPage();
     const statuses = [
-      serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000 }),
-      serialSnapshot({ state: 'connected', connected: true, port: 'COM9', requestedPort: 'COM9', connectedAt: 2000, ports: [{ device: 'COM9' }], rx: [
+      serialSnapshot({ state: 'connected', connected: true, port: 'COM8', connectedAt: 1000, connectionGeneration: 7 }),
+      serialSnapshot({ state: 'connected', connected: true, port: 'COM9', requestedPort: 'COM9', connectedAt: 2000, connectionGeneration: 11, ports: [{ device: 'COM9' }], rx: [
         { seq: 1, ts: 1500, port: 'COM9', hex: '01 02 03' },
         { seq: 2, ts: 2100, port: 'COM8', hex: '04 05 06' },
         { seq: 3, ts: 2200, port: 'COM9', hex: '07 08 09' },
@@ -542,7 +563,7 @@ test('hardware polling rotates generation on connected identity changes and reje
     ];
     await openMockedSerialHost(page, async (route, url) => {
       if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
-      if (url.pathname === '/api/serial/status') return route.fulfill({ json: statuses.shift() || statuses.at(-1) || serialSnapshot({ state: 'connected', connected: true, port: 'COM9', requestedPort: 'COM9', connectedAt: 2000 }) });
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: statuses.shift() || statuses.at(-1) || serialSnapshot({ state: 'connected', connected: true, port: 'COM9', requestedPort: 'COM9', connectedAt: 2000, connectionGeneration: 11 }) });
       return route.fulfill({ json: serialSnapshot() });
     });
     await page.selectOption('#protocol', 'om');
@@ -550,7 +571,8 @@ test('hardware polling rotates generation on connected identity changes and reje
     const firstGeneration = await page.evaluate(() => globalThis.LinkbusRuntime.getState().connectionGeneration);
     await page.evaluate(() => globalThis.__runHardwarePoll());
     const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
-    assert.equal(result.connectionGeneration, firstGeneration + 2);
+    assert.equal(firstGeneration, 7);
+    assert.equal(result.connectionGeneration, 11);
     assert.equal(result.serial.port, 'COM9');
     assert.equal(result.serial.connectedAt, 2000);
     assert.deepEqual(result.frames.map(frame => frame.hex), ['07 08 09']);
@@ -608,6 +630,39 @@ test('stale poll response cannot reassert a connection after explicit disconnect
     const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
     assert.equal(result.connected, false);
     assert.deepEqual(result.frames, []);
+  } finally { await browser.close(); }
+});
+
+test('serial removal clears rendered live frames, parsed rows, and metric values immediately', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    const statuses = [
+      serialSnapshot({
+        state: 'connected', connected: true, busState: 'active', port: 'COM8', connectedAt: 1000, connectionGeneration: 7,
+        rx: [{ seq: 1, ts: 1100, port: 'COM8', hex: '01 02 03' }],
+      }),
+      serialSnapshot({ state: 'offline', connected: false, requestedPort: 'COM8', connectionGeneration: 8 }),
+    ];
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: statuses.shift() || serialSnapshot() });
+      return route.fulfill({ json: serialSnapshot() });
+    });
+    await page.selectOption('#protocol', 'om');
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    assert.equal(await page.locator('#frameList .frame').count(), 1);
+
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+
+    const result = await page.evaluate(() => globalThis.LinkbusRuntime.getState());
+    assert.equal(result.connected, false);
+    assert.deepEqual(result.frames, []);
+    assert.equal(result.deviceState, null);
+    assert.equal(await page.locator('#frameList .frame').count(), 0);
+    assert.match(await page.locator('#frameList').innerText(), /设备未连接，请连接设备/);
+    assert.doesNotMatch(await page.locator('#parseRows').innerText(), /01 02 03/);
+    assert.equal(await page.locator('#metrics b').evaluateAll(items => items.every(item => item.textContent === '—')), true);
   } finally { await browser.close(); }
 });
 
@@ -675,11 +730,98 @@ test('connect completion for the same identity cannot erase a frame accepted by 
   } finally { await browser.close(); }
 });
 
+test('selecting TaiBit enforces the hardware-verified 9600 8N1 serial format', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    let connectConfig;
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/scan' || url.pathname === '/api/serial/status') {
+        return route.fulfill({ json: serialSnapshot({ enabled: false }) });
+      }
+      if (url.pathname === '/api/serial/connect') {
+        connectConfig = route.request().postDataJSON();
+        return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, enabled: true, port: 'COM8', connectedAt: 100 }) });
+      }
+      return route.fulfill({ json: serialSnapshot({ enabled: false }) });
+    });
+
+    await page.selectOption('#parity', '偶');
+    await page.selectOption('#protocol', 'tb');
+    assert.equal(await page.locator('#baud').inputValue(), '9600');
+    assert.equal(await page.locator('#dataBits').inputValue(), '8');
+    assert.equal(await page.locator('#parity').inputValue(), '无');
+    assert.equal(await page.locator('#stopBits').inputValue(), '1');
+
+    await page.selectOption('#serialPort', 'COM8');
+    await page.evaluate(() => document.querySelector('[data-command="connect"]').click());
+    await page.waitForFunction(() => document.querySelector('#sessionText')?.textContent.includes('COM8'));
+    assert.deepEqual(connectConfig, { port: 'COM8', baud: 9600, dataBits: 8, stopBits: '1', parity: '无', flow: '无' });
+  } finally {
+    await browser.close();
+  }
+});
+
+test('connected TaiBit automatically sends hardware-verified read-only polling requests', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    const writes = [];
+    const connected = serialSnapshot({ state: 'connected', connected: true, busState: 'silent', enabled: true, port: 'COM8', requestedPort: 'COM8', connectedAt: 1000, connectionGeneration: 7 });
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: connected });
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: connected });
+      if (url.pathname === '/api/serial/write') {
+        writes.push(route.request().postDataJSON());
+        return route.fulfill({ json: { written: 8, port: 'COM8' } });
+      }
+      return route.fulfill({ json: connected });
+    });
+
+    await page.selectOption('#protocol', 'tb');
+    assert.equal(await page.locator('#pollMode option[value="active"]').isEnabled(), true);
+    assert.equal(await page.locator('#pollMode').inputValue(), 'active');
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+    await page.waitForFunction(() => globalThis.LinkbusRuntime.getState().frames.some(frame => frame.dir === 'TX'));
+
+    assert.equal(writes.length, 1);
+    assert.deepEqual(writes[0].data, [0x04, 0x03, 0xA1, 0x00, 0x00, 0x01, 0xA7, 0xA3]);
+    assert.equal(writes[0].port, 'COM8');
+    assert.equal(writes[0].connectedAt, 1000);
+    assert.equal(writes[0].connectionGeneration, 7);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('hardware capture always streams Modbus bytes even before a profile is selected', async () => {
   const source = await readFile(new URL('../hardware-integration.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /protocolProfile'\)\.value\s*\?\s*stream\.push/);
   assert.match(source, /LinkbusRuntime\.publish/);
   assert.match(source, /result\.kind\s*===\s*['"]residual['"]/);
+});
+
+test('TaiBit capture drops incomplete AA 55 residual bytes but keeps the following complete Modbus frame', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage();
+    const snapshot = serialSnapshot({
+      state: 'connected', connected: true, busState: 'active', port: 'COM8', connectedAt: 1000, connectionGeneration: 9,
+      rx: [{ seq: 1, ts: 1100, port: 'COM8', hex: 'AA 55 06 16 00 04 03 02 00 0A F4 43' }],
+    });
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: snapshot });
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      return route.fulfill({ json: serialSnapshot() });
+    });
+    await page.selectOption('#protocol', 'tb');
+    await page.evaluate(() => globalThis.__runHardwarePoll());
+
+    const frames = await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.filter(frame => frame.dir === 'RX').map(frame => ({ hex: frame.hex, checksum: frame.checksum })));
+    assert.deepEqual(frames, [{ hex: '04 03 02 00 0A F4 43', checksum: 'CRC 通过' }]);
+    assert.doesNotMatch(await page.locator('#frameList').innerText(), /AA 55 06 16 00/);
+    assert.doesNotMatch(await page.locator('#parseRows').innerText(), /AA 55 06 16 00/);
+  } finally { await browser.close(); }
 });
 test('capture pause consumes serial cursor without recording RX or retaining partial frames', async () => {
   const source = await readFile(new URL('../hardware-integration.js', import.meta.url), 'utf8');
@@ -703,7 +845,7 @@ test('one serial poll batches many received blocks into one live DOM render', as
     const page = await browser.newPage();
     await page.addInitScript(() => {
       const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
-      globalThis.__liveRenderWrites = { frameList: 0, parseRows: 0, debugFrames: 0, serviceValues: 0, serviceFrameDock: 0, libraryFrameDock: 0, reportFrameDock: 0 };
+      globalThis.__liveRenderWrites = { frameList: 0, parseRowsContent: 0, debugFrames: 0, serviceValues: 0, serviceFrameDock: 0, libraryFrameDock: 0, reportFrameDock: 0 };
       Object.defineProperty(Element.prototype, 'innerHTML', {
         configurable: descriptor.configurable,
         enumerable: descriptor.enumerable,
@@ -721,9 +863,9 @@ test('one serial poll batches many received blocks into one live DOM render', as
       return route.fulfill({ json: serialSnapshot() });
     });
     await page.selectOption('#protocol', 'om');
-    await page.evaluate(() => { globalThis.__liveRenderWrites = { frameList: 0, parseRows: 0, debugFrames: 0, serviceValues: 0, serviceFrameDock: 0, libraryFrameDock: 0, reportFrameDock: 0 }; });
+    await page.evaluate(() => { globalThis.__liveRenderWrites = { frameList: 0, parseRowsContent: 0, debugFrames: 0, serviceValues: 0, serviceFrameDock: 0, libraryFrameDock: 0, reportFrameDock: 0 }; });
     await page.evaluate(() => globalThis.__runHardwarePoll());
-    assert.deepEqual(await page.evaluate(() => globalThis.__liveRenderWrites), { frameList: 1, parseRows: 1, debugFrames: 0, serviceValues: 0, serviceFrameDock: 0, libraryFrameDock: 0, reportFrameDock: 0 });
+    assert.deepEqual(await page.evaluate(() => globalThis.__liveRenderWrites), { frameList: 1, parseRowsContent: 1, debugFrames: 0, serviceValues: 0, serviceFrameDock: 0, libraryFrameDock: 0, reportFrameDock: 0 });
     assert.equal(await page.evaluate(() => globalThis.LinkbusRuntime.getState().frames.length), 20);
   } finally { await browser.close(); }
 });
@@ -1087,6 +1229,7 @@ test('imported real TB request and response renders seven columns with expanded 
     assert.match(await parser.innerText(), /Bit15/);
     assert.match(await parser.innerText(), /电机模式/);
     assert.match(await parser.innerText(), /开启/);
+    assert.equal((await parser.locator('.parse-bit-row').filter({ hasText: '电机模式' }).locator('b').first().textContent()).trim(), '开启');
     assert.equal(await parser.locator('.parse-row').first().locator(':scope > *').count(), 7);
     assert.equal(await parser.locator('.tone-enabled').count() > 0, true);
     assert.match(await parser.locator('.parse-wire-line').nth(1).innerText(), /04 03 02 A3 00 0C B4/);
@@ -1115,6 +1258,65 @@ test('paired request and response use standalone raw lines and a repeated seven-
     assert.equal(await page.locator('.parser > .parse-head').count(), 0);
     const [wireBox, groupBox] = await Promise.all([parser.locator('.parse-wire-line').first().boundingBox(), parser.locator('.parse-group').boundingBox()]);
     assert.ok(Math.abs(wireBox.x - groupBox.x) <= 2, `raw line and parse card must align: ${wireBox.x} vs ${groupBox.x}`);
+  } finally { await browser.close(); }
+});
+
+test('CRC-invalid frames render as one compact error line without a misleading field table', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1004 } });
+    await page.goto(appUrl);
+    await page.selectOption('#protocol', 'tb');
+    await page.evaluate(() => document.querySelector('[data-command="import-frame"]').click());
+    await page.fill('#importHexInput', '55 06 16 00 1C 04 10 A1');
+    await page.click('#parseImportedButton');
+
+    const parser = page.locator('#parseRows');
+    assert.equal(await parser.locator('.parse-error-line').count(), 1);
+    assert.equal(await parser.locator('.parse-group').count(), 0);
+    assert.match(await parser.locator('.parse-error-line').innerText(), /CRC校验失败/);
+    assert.match(await parser.locator('.parse-error-line').innerText(), /55 06 16 00 1C 04 10 A1/);
+    const surface = await parser.evaluate(element => ({
+      background: getComputedStyle(element).backgroundColor,
+      color: getComputedStyle(element).color,
+    }));
+    const rawSurface = await page.locator('#frameList').evaluate(element => ({
+      background: getComputedStyle(element).backgroundColor,
+      color: getComputedStyle(element).color,
+    }));
+    assert.equal(surface.background, rawSurface.background);
+  } finally { await browser.close(); }
+});
+
+test('parser expanded mode removes the extra toolbar and keeps a full-size scrolling surface', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1004 } });
+    await page.goto(appUrl);
+    const parser = page.locator('#parseRows');
+    assert.equal(await parser.locator('.parse-expanded-toolbar').count(), 0);
+    await parser.evaluate(element => element.classList.add('expanded'));
+    assert.equal(await parser.locator('button').count(), 0);
+    const expandedLayout = await parser.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return { position: getComputedStyle(element).position, width: box.width, height: box.height };
+    });
+    assert.equal(expandedLayout.position, 'fixed');
+    assert.equal(expandedLayout.width > 1700, true);
+    assert.equal(expandedLayout.height > 850, true);
+    assert.equal(await parser.locator('#parseRowsContent').isVisible(), true);
+    assert.equal(await parser.locator('#parseRowsContent').evaluate(element => getComputedStyle(element).display), 'block');
+    const sequenceLayout = await parser.locator('#parseRowsContent').evaluate(element => {
+      element.innerHTML = '<div class="parse-sequence" style="height:80px">first</div><div class="parse-sequence" style="height:80px">second</div>';
+      const sequences = [...element.querySelectorAll('.parse-sequence')];
+      return sequences.map(sequence => {
+        const box = sequence.getBoundingClientRect();
+        return { display: getComputedStyle(sequence).display, x: box.x, y: box.y, height: box.height };
+      });
+    });
+    assert.deepEqual(sequenceLayout.map(item => item.display), ['block', 'block']);
+    assert.equal(Math.abs(sequenceLayout[0].x - sequenceLayout[1].x) < 1, true);
+    assert.equal(sequenceLayout[1].y >= sequenceLayout[0].y + sequenceLayout[0].height, true);
   } finally { await browser.close(); }
 });
 
@@ -1151,7 +1353,7 @@ test("AIO firmware upgrade target is explicit and other protocols keep the origi
   assert.match(await page.locator("#firmwareExecutionGate").innerText(), /欧米升级暂不实施/);
  } finally { await browser.close(); }
 });
-test('verified serial bridge can execute parameter write and firmware upgrade workflows', async () => {
+test('client-edited protocol library metadata cannot enable parameter writes', async () => {
   const browser = await chromium.launch({
     executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     headless: true,
@@ -1190,18 +1392,11 @@ test('verified serial bridge can execute parameter write and firmware upgrade wo
     });
     await page.getByRole('tab', { name: '参数修改' }).click();
     const parameterInput = page.locator('[data-parameter-id="XL17"]');
-    assert.equal(await parameterInput.isEnabled(), true);
+    assert.equal(await parameterInput.isEnabled(), false);
     assert.equal(await page.locator('[data-write-parameter="XL17"]').isEnabled(), false);
-    await parameterInput.fill('50');
-    assert.equal(await page.locator('[data-write-parameter="XL17"]').isEnabled(), true);
-    await page.locator('[data-write-parameter="XL17"]').click();
-    await page.waitForFunction(() => globalThis.__bridgeCalls.some(call => call.type === 'write'));
-    assert.match(await page.locator('[data-write-status="XL17"]').innerText(), /写入成功/);
-    await parameterInput.fill('55');
-    assert.equal(await page.locator('#parameterApplyButton').isEnabled(), true);
-    await page.locator('#parameterApplyButton').click();
-    await page.waitForFunction(() => globalThis.__bridgeCalls.filter(call => call.type === 'write').length >= 2);
-    assert.match(await page.locator('#parameterExecutionGate').innerText(), /回读验证完成/);
+    assert.match(await page.locator('[data-write-status="XL17"]').innerText(), /不可执行/);
+    assert.equal(await page.evaluate(() => globalThis.__bridgeCalls.length), 0);
+    assert.equal(await page.locator('#parameterApplyButton').isEnabled(), false);
 
     await page.locator('#debugProtocol').selectOption('om');
     await page.evaluate(() => {
@@ -1239,6 +1434,163 @@ test('verified serial bridge can execute parameter write and firmware upgrade wo
   }
 });
 
+test('TB-110 parameter editor uses host capability, live current value, and verified execution', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const calls = [];
+    let failWrites = false;
+    await page.addInitScript(() => {
+      globalThis.__parameterConfirmCalls = 0;
+      globalThis.confirm = () => { globalThis.__parameterConfirmCalls += 1; return true; };
+    });
+    await openMockedSerialHost(page, async (route, url) => {
+      const request = route.request();
+      if (url.pathname === '/api/serial/status') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(serialSnapshot({
+          state: 'connected', connected: true, busState: 'active', port: 'COM7', requestedPort: 'COM7', connectedAt: 100, connectionGeneration: 3,
+        })) });
+      }
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(serialSnapshot()) });
+      if (url.pathname === '/api/parameters/capabilities') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+          protocol: 'tb', profile: 'TB-110', executeAvailable: true, mode: 'hardware-validation',
+          connection: { port: 'COM7', connectedAt: 100, connectionGeneration: 3 },
+          capabilities: [{ id: 'T11003', field: '控制器限速', category: '车辆运行', executable: true, readAvailable: true, writeAvailable: true, minimum: 0, maximum: 60, unit: 'km/h', blockers: ['当前为实机验证模式'] }],
+        }) });
+      }
+      if (url.pathname === '/api/parameters/read') {
+        calls.push({ path: url.pathname, body: request.postDataJSON() });
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ definitionId: 'T11003', value: 25, unit: 'km/h', registerValue: '0xC019' }) });
+      }
+      if (url.pathname === '/api/parameters/execute') {
+        calls.push({ path: url.pathname, body: request.postDataJSON() });
+        if (failWrites) return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: '设备回读与目标值不一致', restored: true, originalRegisterValue: '0xC01E', appliedRegisterValue: '0xC01F', value: 30, observationReadbacks: 2 }) });
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ definitionId: 'T11003', verified: true, restored: false, value: 30, originalRegisterValue: '0xC019', appliedRegisterValue: '0xC01E', stability: 'written-and-stable', observationReadbacks: 3, persistence: 'pending-power-cycle-verification', message: '写入应答有效，连续 3 次回读一致' }) });
+      }
+      if (url.pathname === '/api/parameters/verify-persistence') {
+        calls.push({ path: url.pathname, body: request.postDataJSON() });
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ definitionId: 'T11003', state: 'persisted-after-power-cycle', targetValue: 30, actualValue: 30 }) });
+      }
+      return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+    });
+
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'tb' });
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM7', connectedAt: 100, connectionGeneration: 3 });
+      globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'TB-110' });
+      globalThis.LinkbusRuntime.publish({ hostAvailable: true, role: '04' });
+    });
+    await page.locator('[data-view="debug"]').click();
+    await page.getByRole('tab', { name: '参数修改' }).click();
+    const input = page.locator('[data-parameter-id="T11003"]');
+    await page.waitForFunction(() => document.querySelector('[data-parameter-id="T11003"]')?.disabled === false);
+    assert.equal(await input.isEnabled(), true);
+    assert.equal(await input.getAttribute('type'), 'text');
+    assert.equal(await input.getAttribute('inputmode'), 'decimal');
+    assert.match(await page.locator('#parameterEditorRows').innerText(), /车辆运行/);
+    assert.equal(await page.locator('#parameterEditorRows .parameter-category-row').count(), 1);
+    assert.match(await page.locator('[data-parameter-id="T11003"]').locator('xpath=ancestor::tr').innerText(), /25[\s\S]*km\/h/);
+    assert.match(await page.locator('#parameterEditorSummary').innerText(), /1\s*可修改/);
+    assert.equal(await page.locator('#debugWriteButton').isEnabled(), true);
+    assert.match(await page.locator('#debugWriteButton').innerText(), /参数写入可用/);
+    assert.equal(calls.some(call => call.path === '/api/parameters/read' && call.body.port === 'COM7' && call.body.connectedAt === 100), true);
+
+    await input.click();
+    await input.fill('');
+    await input.pressSequentially('3');
+    await page.evaluate(() => globalThis.LinkbusRuntime.publish({ busState: 'active' }));
+    await input.pressSequentially('.');
+    assert.equal(await input.inputValue(), '3.');
+    assert.equal(await page.locator('[data-write-parameter="T11003"]').isEnabled(), false);
+    await input.pressSequentially('5');
+    assert.equal(await page.locator('[data-write-parameter="T11003"]').isEnabled(), true);
+    await page.evaluate(() => { globalThis.__activeParameterEditor = document.querySelector('[data-parameter-id="T11003"]'); });
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset?.parameterId), 'T11003');
+    assert.equal(await input.inputValue(), '3.5');
+    await page.evaluate(() => globalThis.LinkbusRuntime.publish({ busState: 'active' }));
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset?.parameterId), 'T11003');
+    assert.equal(await input.inputValue(), '3.5');
+    assert.equal(await page.evaluate(() => globalThis.__activeParameterEditor === document.querySelector('[data-parameter-id="T11003"]')), true);
+
+    await input.fill('0');
+    await page.evaluate(() => globalThis.LinkbusRuntime.publish({ busState: 'active', latestFrame: { source: 'device', hex: '04 03 02 00 00 F4 44' } }));
+    assert.equal(await input.inputValue(), '0');
+    assert.equal(await page.locator('[data-write-parameter="T11003"]').isEnabled(), true);
+
+    await input.fill('30');
+    await page.locator('[data-write-parameter="T11003"]').click();
+    assert.equal(await page.evaluate(() => globalThis.__parameterConfirmCalls), 0);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /确认写入[\s\S]*控制器限速[\s\S]*30/);
+    assert.equal(calls.some(call => call.path === '/api/parameters/execute'), false);
+    await page.locator('[data-confirm-parameter-action]').click();
+    await page.waitForFunction(() => document.querySelector('[data-write-status="T11003"]')?.textContent.includes('本次连接内稳定'));
+    assert.match(await page.locator('[data-write-status="T11003"]').innerText(), /待断电验证/);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /写入成功/);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /目标值\s*30/);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /写入前寄存器\s*0xC019/);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /写入后寄存器\s*0xC01E/);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /设备实际值\s*30/);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /回读次数\s*3/);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /失败恢复\s*未触发/);
+    await page.evaluate(() => globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM7', connectedAt: 200, connectionGeneration: 4 }));
+    await page.evaluate(() => globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'TB-110' }));
+    await page.locator('[data-verify-persistence="T11003"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-write-status="T11003"]')?.textContent.includes('断电重连后保持'));
+    assert.equal(calls.some(call => call.path === '/api/parameters/read' && call.body.definitionId === 'T11003'), true);
+    assert.equal(calls.some(call => call.path === '/api/parameters/execute' && call.body.value === 30 && call.body.slave === 4), true);
+    assert.equal(calls.some(call => call.path === '/api/parameters/verify-persistence' && call.body.connectionGeneration === 4), true);
+
+    failWrites = true;
+    const retryInput = page.locator('[data-parameter-id="T11003"]');
+    await retryInput.fill('31');
+    await page.locator('[data-write-parameter="T11003"]').click();
+    await page.locator('[data-confirm-parameter-action]').click();
+    await page.waitForFunction(() => document.querySelector('#parameterExecutionGate')?.textContent.includes('设备回读与目标值不一致'));
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /写入失败/);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /失败恢复\s*已恢复原值/);
+    assert.match(await page.locator('#parameterExecutionGate').innerText(), /写入前寄存器\s*0xC01E/);
+    assert.match(await page.locator('[data-write-status="T11003"]').innerText(), /写入失败/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('TB validation controls unlock before slow current-value reads finish', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  let releaseRead;
+  const pendingRead = new Promise(resolve => { releaseRead = resolve; });
+  try {
+    const page = await browser.newPage();
+    await openMockedSerialHost(page, async (route, url) => {
+      if (url.pathname === '/api/serial/status') return route.fulfill({ json: serialSnapshot({ state: 'connected', connected: true, port: 'COM7', connectedAt: 100, connectionGeneration: 3 }) });
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ json: serialSnapshot() });
+      if (url.pathname === '/api/parameters/capabilities') return route.fulfill({ json: {
+        protocol: 'tb', profile: 'TB-110', executeAvailable: true, mode: 'hardware-validation',
+        capabilities: [{ id: 'TB-A100-WORK-MODE', field: '控制器工作模式', category: '车辆运行', executable: true, readAvailable: true, writeAvailable: true, minimum: 1, maximum: 3, step: 1, choices: [{ value: 1, label: '纯助力' }], blockers: ['泰比特实物验证模式'] }],
+      } });
+      if (url.pathname === '/api/parameters/read') {
+        await pendingRead;
+        return route.fulfill({ json: { definitionId: 'TB-A100-WORK-MODE', value: 3, registerValue: '0xC019' } });
+      }
+      return route.fulfill({ status: 404, json: {} });
+    });
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'tb' });
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM7', connectedAt: 100, connectionGeneration: 3 });
+      globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'TB-110' });
+      globalThis.LinkbusRuntime.publish({ hostAvailable: true, role: '04' });
+    });
+    await page.locator('[data-view="debug"]').click();
+    await page.getByRole('tab', { name: '参数修改' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-parameter-id="TB-A100-WORK-MODE"]')?.disabled === false, { timeout: 2000 });
+    assert.equal(await page.locator('[data-parameter-id="TB-A100-WORK-MODE"]').isEnabled(), true);
+  } finally {
+    releaseRead?.();
+    await browser.close();
+  }
+});
+
 test('欧米升级保持阻断且不调用升级桥', async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
   try {
@@ -1269,4 +1621,67 @@ test('桌面桥明确报告固件升级尚未放行', async () => {
   assert.match(source, /\/api\/upgrade\/execute/);
   assert.match(source, /UPGRADE_NOT_RELEASED/);
   assert.match(source, /productionEnabled.*false/s);
+});
+
+
+test('one blocked parameter read does not disable a released TB-110 parameter', async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await openMockedSerialHost(page, async (route, url) => {
+      const request = route.request();
+      if (url.pathname === '/api/serial/status') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(serialSnapshot({ state: 'connected', connected: true, busState: 'active', port: 'COM7', requestedPort: 'COM7', connectedAt: 100, connectionGeneration: 3 })) });
+      }
+      if (url.pathname === '/api/serial/scan') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(serialSnapshot()) });
+      if (url.pathname === '/api/parameters/capabilities') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+          protocol: 'tb', profile: 'TB-110', executeAvailable: true,
+          capabilities: [
+            { id: 'TB-A316-START-MODE', field: 'Start mode', executable: true, readAvailable: true, writeAvailable: true, choices: [{ value: 0, label: 'Off' }, { value: 1, label: 'On' }], blockers: [] },
+            { id: 'TB-A300-RIDE', field: 'Ride permission', executable: false, readAvailable: true, writeAvailable: false, choices: [{ value: 0, label: 'Off' }, { value: 1, label: 'On' }], blockers: ['hardware verification pending'] },
+          ],
+        }) });
+      }
+      if (url.pathname === '/api/parameters/read') {
+        const body = request.postDataJSON();
+        if (body.definitionId === 'TB-A300-RIDE') return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'PARAMETER_NOT_RELEASED' }) });
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ definitionId: body.definitionId, value: 0, registerValue: '0x0000' }) });
+      }
+      return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+    });
+
+    await page.evaluate(() => {
+      globalThis.LinkbusRuntime.transition({ type: 'protocol-selected', protocol: 'tb' });
+      globalThis.LinkbusRuntime.transition({ type: 'serial-connected', port: 'COM7', connectedAt: 100, connectionGeneration: 3 });
+      globalThis.LinkbusRuntime.transition({ type: 'profile-detected', profile: 'TB-110' });
+      globalThis.LinkbusRuntime.publish({ hostAvailable: true, role: '04' });
+    });
+    await page.locator('[data-view="debug"]').click();
+    await page.getByRole('tab', { name: '参数修改' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-parameter-id="TB-A316-START-MODE"]')?.disabled === false);
+
+    assert.equal(await page.locator('[data-parameter-id="TB-A316-START-MODE"]').isEnabled(), true);
+    assert.equal(await page.locator('[data-parameter-id="TB-A300-RIDE"]').isDisabled(), true);
+    assert.equal(await page.locator('#debugWriteButton').isEnabled(), true);
+    assert.match(await page.locator('#debugWriteButton').innerText(), /参数写入可用/);
+    assert.match(await page.locator('[data-parameter-id="TB-A300-RIDE"]').locator('xpath=ancestor::tr').innerText(), /读取失败/);
+    assert.doesNotMatch(await page.locator('#parameterExecutionGate').innerText(), /参数读取失败/);
+  } finally {
+    await browser.close();
+  }
+});
+test('desktop host exposes trusted parameter read and verified execution routes', async () => {
+  const [bridge, service] = await Promise.all([
+    readFile(new URL('../../src/desktop/Bridge/PageBridge.cs', import.meta.url), 'utf8'),
+    readFile(new URL('../../src/desktop/Parameters/ParameterTransactionService.cs', import.meta.url), 'utf8'),
+  ]);
+  assert.match(bridge, /\/api\/parameters\/capabilities/);
+  assert.match(bridge, /\/api\/parameters\/read/);
+  assert.match(bridge, /\/api\/parameters\/execute/);
+  assert.match(bridge, /ReadConnectionToken/);
+  assert.match(service, /ParameterExecutionCatalog/);
+  assert.match(service, /ModbusScalarParameterTransaction/);
+  assert.match(service, /ParameterCommandCodec/);
+  assert.match(bridge, /UPGRADE_PROTOCOL_INCOMPLETE/);
 });

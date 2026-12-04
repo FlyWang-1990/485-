@@ -31,7 +31,7 @@
     return modbusCrc(bytes.slice(0, -2)) === (bytes.at(-2) | (bytes.at(-1) << 8)) ? 'valid' : 'invalid';
   }
   function unitFromValue(value) {
-    const match = String(value ?? '').match(/\s(V|A|km\/h|%|in|℃|K)$/i);
+    const match = String(value ?? '').match(/\s(V|A|km\/h|%|in|kg|℃|K)$/i);
     return match?.[1] || '~';
   }
   function formatUtc8Timestamp(seconds) {
@@ -57,14 +57,16 @@
   function finishParsed(result, meta = {}) {
     return { ...result, rows: (result.rows || []).map(normalizeParsedRow), meta: { ...(result.meta || {}), ...meta } };
   }
-  function modbusMeta(bytes, direction, start = 0, count = 0) {
-    return {
+  function modbusMeta(bytes, direction, start = 0, count = 0, registerValue = null) {
+    const meta = {
       direction,
       deviceAddress: bytes[0]?.toString(16).padStart(2, '0').toUpperCase() || '—',
       functionCode: bytes[1] === undefined ? '—' : `0x${bytes[1].toString(16).padStart(2, '0').toUpperCase()}`,
       startAddress: `0x${start.toString(16).padStart(4, '0').toUpperCase()}`,
       registerCount: count,
     };
+    if (registerValue !== null) meta.registerValue = `0x${registerValue.toString(16).padStart(4, '0').toUpperCase()}`;
+    return meta;
   }
   function parseLiveRequest(protocol, profileId, bytes) {
     if (protocol instanceof Uint8Array || Array.isArray(protocol)) {
@@ -75,19 +77,32 @@
     const checksum = verifyModbusFrame(bytes);
     const fn = bytes[1];
     const start = bytes.length >= 4 ? (bytes[2] << 8) | bytes[3] : 0;
-    const count = bytes.length >= 6 ? (bytes[4] << 8) | bytes[5] : 0;
-    const rows = [
+    const dataWord = bytes.length >= 6 ? (bytes[4] << 8) | bytes[5] : 0;
+    const isWriteSingle = fn === 0x06;
+    const count = isWriteSingle ? 0 : dataWord;
+    const functionNote = fn === 0x03 ? '读保持寄存器请求'
+      : fn === 0x06 ? '写单个寄存器请求'
+      : fn === 0x10 ? '写多个寄存器请求'
+      : '当前功能码请求';
+    const requestRows = [
       { register: '从机地址', type: 'Uint8', value: bytes[0].toString(16).padStart(2, '0').toUpperCase(), note: '当前总线请求目标' },
-      { register: '功能码', type: 'Uint8', value: `0x${fn.toString(16).padStart(2, '0').toUpperCase()}`, note: fn === 3 ? '读保持寄存器请求' : fn === 16 ? '写多个寄存器请求' : '写单个寄存器请求' },
+      { register: '功能码', type: 'Uint8', value: `0x${fn.toString(16).padStart(2, '0').toUpperCase()}`, note: functionNote },
       { register: '起始寄存器', type: 'Uint16 · BE', value: `0x${start.toString(16).padStart(4, '0').toUpperCase()}`, note: '来自真实总线请求' },
-      { register: '寄存器数量', type: 'Uint16', value: String(count), note: '来自真实总线请求' },
-      { register: 'CRC16', type: 'Modbus RTU', value: checksum === 'valid' ? '通过' : '错误', note: '请求帧校验' },
     ];
+    requestRows.push(isWriteSingle
+      ? { register: '写入值', field: '写入值', type: 'Uint16 · BE', value: `0x${dataWord.toString(16).padStart(4, '0').toUpperCase()}`, note: '写单个寄存器的数据值' }
+      : { register: '寄存器数量', field: '寄存器数量', type: 'Uint16', value: String(count), note: '来自真实总线请求' });
+    requestRows.push({ register: 'CRC16', type: 'Modbus RTU', value: checksum === 'valid' ? '通过' : '错误', note: '请求帧校验' });
+    const rows = checksum === 'valid' ? requestRows : [];
     if (checksum === 'valid' && fn === 16 && bytes.length === (bytes[6] || 0) + 9 && bytes[6] === count * 2) {
       const words = Array.from({ length: count }, (_, index) => (bytes[7 + index * 2] << 8) | bytes[8 + index * 2]);
       if (protocol === 'tb') rows.push(...decodeTaibite(start, words));
     }
-    return finishParsed({ checksum, protocol, rows, notice: fn === 16 && rows.length > 5 ? '已解析校验通过的真实写请求数据区；仅监听和转换，不执行写命令。' : '已识别真实总线请求；等待匹配响应后按起始寄存器解析返回值。' }, modbusMeta(bytes, 'TX', start, count));
+    const notice = checksum !== 'valid' ? 'Modbus CRC 校验失败；该字节段可能从报文中间开始，已保留原始字节并停止字段解析。'
+      : fn === 16 && rows.length > 5 ? '已解析校验通过的真实写请求数据区；仅监听和转换，不执行写命令。'
+      : fn === 6 ? '已识别写单个寄存器请求；写入值按 Uint16 显示。'
+      : '已识别真实总线请求；等待匹配响应后按起始寄存器解析返回值。';
+    return finishParsed({ checksum, protocol, rows, notice }, modbusMeta(bytes, 'TX', start, count, isWriteSingle ? dataWord : null));
   }
   function summarizeLiveFrame(protocol, profileId, bytes) {
     const checksum = verifyModbusFrame(bytes);
@@ -417,10 +432,10 @@
       const pulse = (payload[8] << 8) | payload[9];
       rows.push(
         { register: '0x11.protocolVer', type: 'Uint8', value: `V${protocolVersion}`, rawValue: String(protocolVersion), field: '协议版本', semantic: 'protocolVersion', note: '小安控制器协议版本' },
-        { register: '0x11.manufacturer', type: 'Uint8', value: manufacturerHex, rawValue: String(manufacturerCode), field: '厂商代码', semantic: 'manufacturerCode', note: '协议返回厂商代码' },
+        { register: '0x11.manufacturer', type: 'Uint8', value: manufacturerNames[manufacturerCode] ? `${manufacturerHex} · ${manufacturerNames[manufacturerCode]}` : manufacturerHex, rawValue: String(manufacturerCode), field: '厂商代码', semantic: 'manufacturerCode', note: '按小安 V1.32 厂商代码表转换' },
         { register: '0x11.manufacturer.name', type: 'Enum', value: manufacturerNames[manufacturerCode] || `未知厂商 (${manufacturerHex})`, rawValue: String(manufacturerCode), field: '制造厂信息', semantic: 'manufacturer', note: '按小安 V1.32 厂商代码表转换' },
-        { register: '0x11.model', type: 'Uint8', value: `0x${payload[2].toString(16).padStart(2, '0').toUpperCase()}`, rawValue: String(payload[2]), field: '型号', semantic: 'model', note: '协议返回型号代码' },
-        { register: '0x11.software', type: 'Uint8', value: `0x${payload[3].toString(16).padStart(2, '0').toUpperCase()}`, rawValue: String(payload[3]), field: '软件版本', semantic: 'softwareVersion', note: '协议返回软件版本代码' },
+        { register: '0x11.model', type: 'Uint8', value: `0x${payload[2].toString(16).padStart(2, '0').toUpperCase()}`, rawValue: String(payload[2]), field: '型号', semantic: 'model', note: '型号代码由厂商自定义；协议未提供型号码转换表，按原始代码显示' },
+        { register: '0x11.software', type: 'Uint8', value: `0x${payload[3].toString(16).padStart(2, '0').toUpperCase()}`, rawValue: String(payload[3]), field: '软件版本', semantic: 'softwareVersion', note: '软件版本码由厂商自定义；协议未提供版本码转换表，按原始代码显示' },
         { register: '0x11.voltage', type: 'Uint16 · BE · 0.1', value: `${(voltage * 0.1).toFixed(1)} V`, rawValue: String(voltage), field: '实时电压', semantic: 'voltage', note: '控制器实时电压' },
         { register: '0x11.current', type: 'Uint16 · BE · 0.1', value: `${(current * 0.1).toFixed(1)} A`, rawValue: String(current), field: '实时电流', semantic: 'current', note: '控制器实时电流' },
         { register: '0x11.pulse', type: 'Uint16 · BE', value: String(pulse), rawValue: String(pulse), field: '霍尔脉冲', note: '0.5 秒采样窗' },
@@ -437,7 +452,25 @@
         }));
       }
     }
-    return finishParsed({ checksum: 'valid', hex, protocol: 'xa', detectedProfile, rows, notice: detectedProfile ? '已按小安 0x11 状态响应解析身份和实时工程量。' : '小安帧校验通过；当前命令保留原始字段。' }, { direction: 'RX', deviceAddress: bytes[2]?.toString(16).padStart(2, '0').toUpperCase() || '—', functionCode: `0x${command.toString(16).padStart(2, '0').toUpperCase()}`, startAddress: '—', registerCount: rows.length });
+    if (command === 0x27 && payload.length >= 6) {
+      detectedProfile = 'XA-L';
+      const sw = (payload[0] << 8) | payload[1];
+      const overweightThreshold = payload[2];
+      const overloadThreshold = payload[3];
+      const peelThreshold = (payload[4] << 8) | payload[5];
+      const gravityMotorEnabled = sw & 0x0001 ? 1 : 0;
+      rows.push(
+        { register: '0x27.sw', type: 'Uint16 · BE · BitMap', value: `0x${sw.toString(16).padStart(4, '0').toUpperCase()}`, rawValue: String(sw), field: '超载参数开关原始值', note: '小安 0x27 查询响应；保留原始开关字' },
+        { register: '0x27.sw.bit0', type: 'Bit', value: gravityMotorEnabled ? '开启' : '关闭', rawValue: String(gravityMotorEnabled), field: '防载人功能', semantic: 'passengerProtection', note: 'Bit0：1 重力感应电机模式（防载人检测）；0 普通电机模式' },
+        { register: '0x27.overWeightThs', type: 'Uint8', value: `${overweightThreshold} kg`, rawValue: String(overweightThreshold), field: '超重阈值', semantic: 'overweightThreshold', note: '重力感应超重阈值，单位 kg' },
+        { register: '0x27.overLoadThs', type: 'Uint8', value: `${overloadThreshold} kg`, rawValue: String(overloadThreshold), field: '超载阈值', semantic: 'overloadThreshold', note: '重力感应超载阈值，单位 kg' },
+        { register: '0x27.peelWeightThs', type: 'Uint16 · BE · 0.1', value: `${(peelThreshold * 0.1).toFixed(1)} kg`, rawValue: String(peelThreshold), field: '空车去皮阈值', semantic: 'peelWeightThreshold', note: '空车去皮阈值，单位 0.1 kg' },
+      );
+    }
+    const notice = command === 0x11 && detectedProfile ? '已按小安 0x11 状态响应解析身份、实时工程量和故障位。'
+      : command === 0x27 && detectedProfile ? '已按小安 0x27 查询响应解析防载人模式及重量阈值。'
+      : '小安帧校验通过；当前命令保留原始字段。';
+    return finishParsed({ checksum: 'valid', hex, protocol: 'xa', detectedProfile, rows, notice }, { direction: 'RX', deviceAddress: bytes[2]?.toString(16).padStart(2, '0').toUpperCase() || '—', functionCode: `0x${command.toString(16).padStart(2, '0').toUpperCase()}`, startAddress: '—', registerCount: rows.length });
   }
   function parseImportedFrame(protocol, input) {
     const paired = String(input ?? '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
