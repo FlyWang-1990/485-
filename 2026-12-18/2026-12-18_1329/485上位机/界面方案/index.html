@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>LINKBUS · RS-485 控制器上位机</title>
+<link rel="stylesheet" href="./workbench.css">
+<script type="module" src="./workbench.mjs"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logotype" aria-hidden="true">485</span><div><p>LINKBUS</p><h1>控制器调试工作台</h1></div></div>
+  <div class="top-actions"><span id="modeLabel" class="pill">本地串口</span><button id="demo" type="button">进入模拟</button></div>
+</header>
+<main>
+  <nav id="profiles" class="profiles" aria-label="控制器协议"></nav>
+  <section class="link panel" aria-label="串口连接">
+    <label>串口<select id="port"><option value="">选择串口</option></select></label>
+    <button id="refreshPorts" type="button">刷新</button>
+    <label>波特率<input id="baud" type="number" min="1200" max="1000000" step="1" value="9600"></label>
+    <label>从站地址<input id="address" spellcheck="false" maxlength="4"></label>
+    <label>工作模式<select id="role"><option value="listen">总线监听</option><option value="bench">台架直连</option></select></label>
+    <div class="link-actions"><span id="connection" class="pill">已断开</span><button id="connect" class="primary" type="button">连接</button></div>
+  </section>
+  <div class="context"><span id="protocolNote"></span><span id="status" role="status" aria-live="polite"></span></div>
+  <section class="panel device" aria-labelledby="device-title">
+    <div class="section-head"><h2 id="device-title">控制器状态</h2><button id="read" class="accent" type="button">读取状态</button></div>
+    <dl id="metrics" class="metrics"></dl>
+    <details id="fields"><summary>展开解析字段</summary><dl id="decoded"></dl></details>
+  </section>
+
+  <div class="workspace">
+    <section class="panel center" aria-label="调试面板">
+      <nav class="tabs" aria-label="调试功能">
+        <button type="button" data-view="parameters" aria-pressed="true">参数调试</button>
+        <button type="button" data-view="registers" aria-pressed="false">寄存器读取</button>
+        <button type="button" data-view="firmware" aria-pressed="false">电控升级</button>
+      </nav>
+      <section id="parameters" class="view"><table class="parameters"><thead><tr><th>参数</th><th>当前值</th><th>待写入值</th><th>操作</th></tr></thead><tbody id="parameterRows"></tbody></table></section>
+      <section id="registers" class="view padded" hidden>
+        <h2>Modbus 寄存器读取</h2>
+        <form id="registerForm" class="form-row">
+          <label>起始地址<input id="registerStart" value="0xA101" required maxlength="6" spellcheck="false"></label>
+          <label>数量<input id="registerCount" type="number" value="2" min="1" max="125" required></label>
+          <button id="registerRead" class="accent">读取寄存器</button>
+        </form>
+        <p id="registerNote" class="muted"></p><div id="registerResult" class="register-result"></div>
+      </section>
+      <section id="firmware" class="view padded" hidden>
+        <h2>固件升级准备</h2>
+        <p class="muted">先识别控制器，再核对固件文件和 SHA-256。</p>
+        <div class="form-row"><button id="probe" class="accent" type="button">测试通路</button><label>固件文件<input type="file" id="firmwareFile" accept=".bin,.hex,.img,.dat"></label></div>
+        <dl id="firmwareInfo" class="facts"></dl>
+        <p class="muted">刷写入口将在对应机型完成台架验证后开放。</p>
+      </section>
+    </section>
+
+    <section class="panel write-panel" aria-labelledby="write-title">
+      <div class="section-head"><h2 id="write-title">写入确认</h2></div>
+      <div id="emptyWrite" class="empty">在参数表填入新值后，点击对应的「写入」。</div>
+      <div id="writeDetails" class="padded" hidden>
+        <strong id="writeName"></strong>
+        <dl class="compare"><div><dt>当前值</dt><dd id="oldValue"></dd></div><div aria-hidden="true">→</div><div><dt>待写入值</dt><dd id="newValue"></dd></div></dl>
+        <p id="writeNote" class="muted"></p>
+        <label id="limitLabel" class="confirmation" hidden><input id="modelConfirm" type="checkbox"> 已核对目标机型允许的参数范围</label>
+        <div class="write-actions"><button id="cancel" type="button">取消</button><button id="confirm" class="primary" type="button">确认写入</button></div>
+      </div>
+      <p id="writeResult" class="write-result" role="status"></p>
+    </section>
+  </div>
+
+  <section class="panel trace" aria-labelledby="trace-title">
+    <div class="section-head"><div><h2 id="trace-title">报文记录</h2><span id="frameCount" class="muted">0 条</span></div><div class="trace-actions"><button id="clearLog" type="button">清空</button><button id="exportLog" type="button">导出 CSV</button></div></div>
+    <div class="trace-scroll"><table><thead><tr><th>时间</th><th>协议</th><th>方向</th><th>HEX 报文</th><th>说明</th></tr></thead><tbody id="logRows"></tbody></table></div>
+    <p id="logEmpty" class="empty">接收或发送报文后，记录将显示在这里。</p>
+  </section>
+</main>
+</body>
+</html>

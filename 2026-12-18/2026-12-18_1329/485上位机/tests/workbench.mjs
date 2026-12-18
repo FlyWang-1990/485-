@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+const { chromium } = await import(pathToFileURL(process.argv[2]).href);
+const allowed = new Map([
+  ['/','index.html'], ['/index.html','index.html'], ['/workbench.css','workbench.css'],
+  ['/workbench.mjs','workbench.mjs'], ['/protocol.mjs','protocol.mjs'],
+]);
+const types = { html:'text/html', css:'text/css', mjs:'text/javascript' };
+const server = createServer(async (req,res) => {
+  const file = allowed.get(req.url);
+  if (!file) { res.writeHead(404).end(); return; }
+  res.setHeader('Content-Type',types[file.split('.').at(-1)]+'; charset=UTF-8');
+  res.end(await readFile(new URL('../src/ui/'+file,import.meta.url)));
+});
+await new Promise((resolve,reject) => {
+  server.once('error',reject);
+  server.listen(0,'127.0.0.1',resolve);
+});
+let browser;
+try {
+  browser = await chromium.launch({executablePath:process.argv[3],headless:true});
+  const page = await browser.newPage({viewport:{width:1360,height:880},acceptDownloads:true});
+  const errors = [];
+  page.on('pageerror',error => errors.push(error.message));
+  await page.goto('http://127.0.0.1:'+server.address().port);
+  assert.equal(await page.locator('[data-profile]').count(),4);
+  assert.equal(await page.locator('#protocolDrawer').getAttribute('aria-hidden'),'true');
+  await page.locator('#protocolTrigger').click();
+  assert.equal(await page.locator('#protocolDrawer').getAttribute('aria-hidden'),'false');
+  await page.locator('#drawerClose').click();
+  assert.equal(await page.locator('#protocolDrawer').getAttribute('aria-hidden'),'true');
+  assert.equal(await page.locator('[data-section]').count(),6);
+  await page.locator('[data-section=parameters]').click();
+  await page.locator('#parameters').waitFor();
+  await page.locator('[data-section=diagnostics]').click();
+  await page.locator('#diagnostics').waitFor();
+  assert.equal(await page.locator('#role').inputValue(),'listen');
+  await page.locator('#demo').click();
+  await page.locator('#connect').click();
+  await page.locator('#read').click();
+  await page.locator('#metrics').getByText('48.6').waitFor();
+  assert.ok(await page.locator('#liveFrameRows').locator('tr').count() >= 2);
+  await page.locator('#liveParseRows').getByText('实时电压').waitFor();
+  await page.locator('#liveParseRows').getByText('48.6 V').waitFor();
+  await page.locator('[data-section=parameters]').click();
+  const soft = page.getByRole('row').filter({hasText:'缓启动'});
+  await soft.locator('select').selectOption('1');
+  await soft.getByRole('button',{name:'写入',exact:true}).click();
+  assert.equal(await page.locator('#oldValue').innerText(),'关闭');
+  if (process.argv[4]) await page.screenshot({path:process.argv[4],fullPage:true});
+  await page.locator('#confirm').click();
+  await page.locator('#writeResult').getByText('写入完成 · 回读一致').waitFor();
+  assert.match(await soft.innerText(),/开启/);
+  await soft.locator('select').selectOption('0');
+  await soft.getByRole('button',{name:'写入',exact:true}).click();
+  await page.locator('#protocolTrigger').click();
+  await page.locator('[data-profile=om]').click();
+  assert.equal(await page.locator('#protocolDrawer').getAttribute('aria-hidden'),'true');
+  assert.equal(await page.locator('#writeDetails').isHidden(),true);
+  assert.equal(await page.locator('#address').isDisabled(),true);
+  await page.locator('#connect').click();
+  await page.locator('#read').click();
+  await page.locator('#metrics').getByText('V2.0.1').waitFor();
+  await page.locator('[data-section=parameters]').click();
+  const omiTail = page.getByRole('row').filter({hasText:'尾灯闪烁'});
+  await omiTail.locator('select').selectOption('1');
+  await omiTail.getByRole('button',{name:'写入',exact:true}).click();
+  await page.locator('#confirm').click();
+  await page.locator('#writeResult').getByText('设备已应答 · 此参数无独立回读').waitFor();
+  await page.locator('#protocolTrigger').click();
+  await page.locator('[data-profile=tb]').click();
+  assert.equal(await page.locator('#address').inputValue(),'0x04');
+  await page.locator('#connect').click();
+  await page.locator('#read').click();
+  await page.locator('#metrics').getByText('停止').waitFor();
+  await page.locator('[data-section=parameters]').click();
+  const tebitTail = page.getByRole('row').filter({hasText:'尾灯闪烁使能'});
+  await tebitTail.locator('select').selectOption('1');
+  await tebitTail.getByRole('button',{name:'写入',exact:true}).click();
+  await page.locator('#confirm').click();
+  await page.locator('#writeResult').getByText('写入完成 · 回读一致').waitFor();
+  const count = page.getByRole('row').filter({hasText:'尾灯闪烁次数'});
+  assert.match(await count.innerText(),/5 次/);
+  await page.locator('#protocolTrigger').click();
+  await page.locator('[data-profile=sy]').click();
+  assert.equal(await page.locator('#baud').inputValue(),'115200');
+  await page.locator('#connect').click();
+  await page.locator('#read').click();
+  await page.locator('#metrics').getByText('48.60').waitFor();
+  await page.locator('[data-section=registers]').click();
+  await page.locator('#registerRead').click();
+  await page.locator('#registerResult').getByText('0x0104').waitFor();
+  await page.locator('[data-section=firmware]').click();
+  await page.locator('#firmwareFile').setInputFiles({name:'test.bin',mimeType:'application/octet-stream',buffer:Buffer.from('abc')});
+  await page.locator('#firmwareInfo').getByText('BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD').waitFor();
+  await page.locator('[data-section=reports]').click();
+  await page.locator('#reportFrameCount').getByText(/条/).waitFor();
+  await page.locator('[data-section=monitor]').click();
+  const csv = page.waitForEvent('download');
+  await page.locator('#exportLog').click();
+  const exported = await csv;
+  assert.match(exported.suggestedFilename(),/\.csv$/);
+  assert.match(await readFile(await exported.path(),'utf8'),/赛盈一体机/);
+  assert.deepEqual(errors,[]);
+  console.log('四协议模拟读取、切换清理、小安回读、欧米应答、泰比特保留同字其他位、寄存器读取、固件校验、CSV 导出通过。');
+} finally {
+  await browser?.close();
+  await new Promise(resolve => server.close(resolve));
+}

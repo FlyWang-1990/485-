@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "verificationStatuses": ["confirmed", "conflicting", "needs-hardware-verification", "disabled"],
+  "accessModes": ["R", "W", "RW"],
+  "requiredFields": ["protocolId", "version", "deviceType", "address", "name", "dataType", "access", "verificationStatus", "sourcePage"],
+  "displayRoles": ["metric", "status", "fault", "parameter", "identity", "internal", "upgrade"],
+  "pollGroups": ["identity", "realtime", "fault", "bms", "parameters", "upgrade", "manual"],
+  "modePolicy": {
+    "research": ["confirmed", "conflicting", "needs-hardware-verification"],
+    "production": ["confirmed"],
+    "service": ["confirmed"]
+  }
+}
